@@ -1,10 +1,22 @@
+const fs = require('fs');
+const path = require('path');
 const Vehicle = require('../models/Vehicle');
 const AppError = require('../utils/appError');
 const catchAsync = require('../utils/catchAsync');
-const { cloudinary } = require('../config/cloudinary');
+
+// Delete a locally stored upload file by its publicId (the filename stored in DB)
+function deleteLocalFile(publicId) {
+  if (!publicId) return;
+  // publicId is just the filename (e.g. "vehicle_abc123.jpg")
+  const filePath = path.join(__dirname, '../public/uploads/vehicles', publicId);
+  fs.unlink(filePath, () => {});
+}
 
 exports.createVehicle = catchAsync(async (req, res) => {
-  const images = (req.files || []).map((f) => ({ url: f.path, publicId: f.filename }));
+  const images = (req.files || []).map((f) => ({
+    url: `/uploads/vehicles/${f.filename}`,
+    publicId: f.filename,
+  }));
   const vehicle = await Vehicle.create({ ...req.body, seller: req.user._id, images });
   res.status(201).json({ status: 'success', vehicle });
 });
@@ -19,13 +31,16 @@ exports.updateVehicle = catchAsync(async (req, res, next) => {
   // Handle removed images (array of publicIds sent by EditListingPage)
   const removedIds = [].concat(req.body.removedImages || []).filter(Boolean);
   if (removedIds.length) {
-    await Promise.all(removedIds.map((pid) => cloudinary.uploader.destroy(pid).catch(() => {})));
+    removedIds.forEach(deleteLocalFile);
     vehicle.images = vehicle.images.filter((img) => !removedIds.includes(img.publicId));
   }
   delete req.body.removedImages;
 
   // Append newly uploaded images
-  const newImages = (req.files || []).map((f) => ({ url: f.path, publicId: f.filename }));
+  const newImages = (req.files || []).map((f) => ({
+    url: `/uploads/vehicles/${f.filename}`,
+    publicId: f.filename,
+  }));
   if (newImages.length) {
     vehicle.images = [...vehicle.images, ...newImages];
   }
@@ -45,7 +60,7 @@ exports.deleteVehicle = catchAsync(async (req, res, next) => {
   if (vehicle.seller.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
     return next(new AppError('Not authorized.', 403));
   }
-  await Promise.all(vehicle.images.map((img) => cloudinary.uploader.destroy(img.publicId).catch(() => {})));
+  vehicle.images.forEach((img) => deleteLocalFile(img.publicId));
   await vehicle.deleteOne();
   res.status(204).json({ status: 'success', data: null });
 });
@@ -68,7 +83,7 @@ exports.removeImage = catchAsync(async (req, res, next) => {
   if (!vehicle) return next(new AppError('Vehicle not found.', 404));
   if (vehicle.seller.toString() !== req.user._id.toString()) return next(new AppError('Not authorized.', 403));
   const { publicId } = req.body;
-  await cloudinary.uploader.destroy(publicId).catch(() => {});
+  deleteLocalFile(publicId);
   vehicle.images = vehicle.images.filter((img) => img.publicId !== publicId);
   await vehicle.save();
   res.status(200).json({ status: 'success', vehicle });

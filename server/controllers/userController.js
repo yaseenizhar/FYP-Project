@@ -1,8 +1,10 @@
+const fs = require('fs');
+const path = require('path');
 const User = require('../models/User');
 const Vehicle = require('../models/Vehicle');
 const AppError = require('../utils/appError');
 const catchAsync = require('../utils/catchAsync');
-const { cloudinary, uploadAvatar } = require('../config/cloudinary');
+const { uploadAvatar } = require('../config/cloudinary');
 
 exports.getProfile = catchAsync(async (req, res) => {
   res.status(200).json({ status: 'success', user: req.user });
@@ -16,11 +18,11 @@ exports.updateProfile = catchAsync(async (req, res, next) => {
   if (city) update.city = city;
 
   if (req.file) {
-    if (req.user.avatar) {
-      const publicId = req.user.avatar.split('/').slice(-2).join('/').split('.')[0];
-      await cloudinary.uploader.destroy(publicId).catch(() => {});
+    if (req.user.avatar && req.user.avatar.startsWith('/uploads/')) {
+      const oldPath = path.join(__dirname, '../public', req.user.avatar);
+      fs.unlink(oldPath, () => {});
     }
-    update.avatar = req.file.path;
+    update.avatar = `/uploads/avatars/${req.file.filename}`;
   }
 
   const user = await User.findByIdAndUpdate(req.user._id, update, { new: true, runValidators: true });

@@ -55,6 +55,7 @@ app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
 app.use(cookieParser());
 app.use(express.json({ limit: '10kb' }));
 app.use(mongoSanitize);
+app.use('/uploads', express.static(require('path').join(__dirname, 'public/uploads')));
 if (process.env.NODE_ENV !== 'production') app.use(morgan('dev'));
 
 const authLimiter    = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false, message: { status: 'error', message: 'Too many requests, please try again later.' } });

@@ -1,39 +1,43 @@
-const cloudinary = require('cloudinary').v2;
-const { CloudinaryStorage } = require('multer-storage-cloudinary');
 const multer = require('multer');
+const path = require('path');
+const crypto = require('crypto');
 
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
-
-const vehicleStorage = new CloudinaryStorage({
-  cloudinary,
-  params: {
-    folder: 'automarket/vehicles',
-    allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
-    transformation: [{ width: 1200, height: 800, crop: 'limit', quality: 'auto' }],
+const vehicleStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, path.join(__dirname, '../public/uploads/vehicles')),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    cb(null, `vehicle_${crypto.randomBytes(12).toString('hex')}${ext}`);
   },
 });
 
-const avatarStorage = new CloudinaryStorage({
-  cloudinary,
-  params: {
-    folder: 'automarket/avatars',
-    allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
-    transformation: [{ width: 300, height: 300, crop: 'fill', quality: 'auto' }],
+const avatarStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, path.join(__dirname, '../public/uploads/avatars')),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    cb(null, `avatar_${crypto.randomBytes(12).toString('hex')}${ext}`);
   },
 });
+
+const imageFilter = (req, file, cb) => {
+  if (/^image\/(jpeg|jpg|png|webp)$/.test(file.mimetype)) cb(null, true);
+  else cb(new Error('Only JPG, PNG, and WebP images are allowed'), false);
+};
 
 const uploadVehicleImages = multer({
   storage: vehicleStorage,
+  fileFilter: imageFilter,
   limits: { fileSize: 5 * 1024 * 1024 },
 }).array('images', 10);
 
 const uploadAvatar = multer({
   storage: avatarStorage,
+  fileFilter: imageFilter,
   limits: { fileSize: 2 * 1024 * 1024 },
 }).single('avatar');
+
+// Stub — keeps vehicleController import working; local files deleted with fs.unlink instead
+const cloudinary = {
+  uploader: { destroy: async () => {} },
+};
 
 module.exports = { cloudinary, uploadVehicleImages, uploadAvatar };
