@@ -175,7 +175,7 @@ export default function CreateListingPage() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)}>
+        <form onSubmit={step === STEPS.length - 1 ? handleSubmit(onSubmit) : (e) => e.preventDefault()}>
           <AnimatePresence mode="wait">
             <motion.div
               key={step}

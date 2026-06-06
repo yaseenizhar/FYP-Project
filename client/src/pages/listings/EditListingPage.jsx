@@ -185,7 +185,7 @@ export default function EditListingPage() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)}>
+        <form onSubmit={step === STEPS.length - 1 ? handleSubmit(onSubmit) : (e) => e.preventDefault()}>
           <AnimatePresence mode="wait">
             <motion.div key={step} initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -14 }} transition={{ duration: 0.15 }} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
 
