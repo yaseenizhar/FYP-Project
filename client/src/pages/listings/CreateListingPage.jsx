@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -30,13 +30,20 @@ const schema = z.object({
 });
 
 const STEPS = [
-  { label: 'Basic Info',  desc: 'Make, model, year'   },
+  { label: 'Basic Info',  desc: 'Make, model, year'    },
   { label: 'Specs',       desc: 'Price, fuel, features' },
-  { label: 'Location',    desc: 'City & description'   },
-  { label: 'Photos',      desc: 'Upload images'        },
+  { label: 'Location',    desc: 'City & description'    },
+  { label: 'Photos',      desc: 'Upload images'         },
 ];
 
-const inputSt = (err) => ({
+const stepFields = [
+  ['title', 'make', 'model', 'year'],
+  ['price', 'mileage', 'fuelType', 'transmission', 'condition'],
+  ['city'],
+  [],
+];
+
+const inp = (err) => ({
   width: '100%', padding: '11px 14px', borderRadius: 12,
   border: `1.5px solid ${err ? '#fca5a5' : '#e5e7eb'}`,
   background: err ? '#fff5f5' : '#f9fafb',
@@ -44,8 +51,8 @@ const inputSt = (err) => ({
   fontFamily: 'inherit', boxSizing: 'border-box',
   transition: 'border-color 0.15s',
 });
-
-const selectSt = (err) => ({ ...inputSt(err), cursor: 'pointer' });
+const sel = (err) => ({ ...inp(err), cursor: 'pointer' });
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function Field({ label, error, required, hint, children }) {
   return (
@@ -60,10 +67,10 @@ function Field({ label, error, required, hint, children }) {
   );
 }
 
-function StepIndicator({ steps, current }) {
+function StepIndicator({ current }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', marginBottom: 32, overflowX: 'auto', paddingBottom: 4 }}>
-      {steps.map((s, i) => (
+      {STEPS.map((s, i) => (
         <div key={s.label} style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{
@@ -80,7 +87,7 @@ function StepIndicator({ steps, current }) {
               <div style={{ fontSize: 11, color: '#94a3b8' }}>{s.desc}</div>
             </div>
           </div>
-          {i < steps.length - 1 && (
+          {i < STEPS.length - 1 && (
             <div style={{ width: 40, height: 2, background: i < current ? '#22c55e' : '#f1f5f9', margin: '0 8px', flexShrink: 0, borderRadius: 2, transition: 'background 0.3s' }} />
           )}
         </div>
@@ -97,17 +104,10 @@ export default function CreateListingPage() {
   const [loading, setLoading]   = useState(false);
   const navigate = useNavigate();
 
-  const { register, handleSubmit, trigger, formState: { errors } } = useForm({
+  const { register, trigger, getValues, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { condition: 'used', mileage: 0 },
   });
-
-  const stepFields = [
-    ['title', 'make', 'model', 'year'],
-    ['price', 'mileage', 'fuelType', 'transmission', 'condition'],
-    ['city', 'description'],
-    [],
-  ];
 
   const nextStep = async () => {
     const valid = await trigger(stepFields[step]);
@@ -130,7 +130,10 @@ export default function CreateListingPage() {
     setPreviews(p => p.filter((_, idx) => idx !== i));
   };
 
-  const onSubmit = async (data) => {
+  const publish = async () => {
+    const valid = await trigger();
+    if (!valid) { toast.error('Please check all required fields'); return; }
+    const data = getValues();
     setLoading(true);
     try {
       const fd = new FormData();
@@ -144,11 +147,8 @@ export default function CreateListingPage() {
     } finally { setLoading(false); }
   };
 
-  const capFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
-
   return (
     <div style={{ maxWidth: 680, margin: '0 auto', padding: '32px 24px 60px' }}>
-      {/* Back link */}
       <Link to="/dashboard/vehicles" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#64748b', textDecoration: 'none', marginBottom: 24 }}>
         <ArrowLeft size={14} /> My Listings
       </Link>
@@ -160,11 +160,10 @@ export default function CreateListingPage() {
         Fill in the details to list your vehicle for sale. It's completely free.
       </p>
 
-      <StepIndicator steps={STEPS} current={step} />
+      <StepIndicator current={step} />
 
-      {/* Card */}
-      <div style={{ background: '#fff', borderRadius: 20, border: '1px solid #f1f5f9', padding: '28px 28px', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
-        {/* Step title */}
+      <div style={{ background: '#fff', borderRadius: 20, border: '1px solid #f1f5f9', padding: '28px', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
+        {/* Step header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 24, paddingBottom: 18, borderBottom: '1px solid #f8fafc' }}>
           <div style={{ width: 36, height: 36, borderRadius: 10, background: '#fffbeb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 700, color: '#f59e0b' }}>
             {step + 1}
@@ -175,224 +174,219 @@ export default function CreateListingPage() {
           </div>
         </div>
 
-        <form onSubmit={step === STEPS.length - 1 ? handleSubmit(onSubmit) : (e) => e.preventDefault()}>
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={step}
-              initial={{ opacity: 0, x: 16 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -16 }}
-              transition={{ duration: 0.18 }}
-              style={{ display: 'flex', flexDirection: 'column', gap: 18 }}
-            >
-              {/* ── Step 0: Basic Info ── */}
-              {step === 0 && (
-                <>
-                  <Field label="Listing Title" required error={errors.title?.message}>
-                    <input placeholder="e.g. Toyota Corolla 2020 GLI — Excellent Condition" style={inputSt(!!errors.title)} {...register('title')}
-                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.title ? '#fca5a5' : '#e5e7eb'} />
+        {/* Step content — NO wrapping <form> to prevent accidental submission */}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -16 }}
+            transition={{ duration: 0.18 }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 18 }}
+          >
+            {/* ── Step 0: Basic Info ── */}
+            {step === 0 && (
+              <>
+                <Field label="Listing Title" required error={errors.title?.message}>
+                  <input placeholder="e.g. Toyota Corolla 2020 GLI — Excellent Condition" style={inp(!!errors.title)} {...register('title')}
+                    onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.title ? '#fca5a5' : '#e5e7eb'} />
+                </Field>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                  <Field label="Make" required error={errors.make?.message}>
+                    <select style={sel(!!errors.make)} {...register('make')}
+                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.make ? '#fca5a5' : '#e5e7eb'}>
+                      <option value="">Select make</option>
+                      {MAKES.map(m => <option key={m} value={m}>{m}</option>)}
+                    </select>
                   </Field>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-                    <Field label="Make" required error={errors.make?.message}>
-                      <select style={selectSt(!!errors.make)} {...register('make')}
-                        onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.make ? '#fca5a5' : '#e5e7eb'}>
-                        <option value="">Select make</option>
-                        {MAKES.map(m => <option key={m} value={m}>{m}</option>)}
-                      </select>
-                    </Field>
-                    <Field label="Model" required error={errors.model?.message}>
-                      <input placeholder="e.g. Corolla" style={inputSt(!!errors.model)} {...register('model')}
-                        onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.model ? '#fca5a5' : '#e5e7eb'} />
-                    </Field>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-                    <Field label="Year" required error={errors.year?.message}>
-                      <input type="number" placeholder={String(CURRENT_YEAR)} style={inputSt(!!errors.year)} {...register('year')}
-                        onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.year ? '#fca5a5' : '#e5e7eb'} />
-                    </Field>
-                    <Field label="Variant" hint="optional">
-                      <input placeholder="e.g. GLI, 1.8 Altis" style={inputSt(false)} {...register('variant')}
-                        onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = '#e5e7eb'} />
-                    </Field>
-                  </div>
-                </>
-              )}
-
-              {/* ── Step 1: Specs ── */}
-              {step === 1 && (
-                <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-                    <Field label="Price (PKR)" required error={errors.price?.message}>
-                      <input type="number" placeholder="e.g. 2500000" style={inputSt(!!errors.price)} {...register('price')}
-                        onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.price ? '#fca5a5' : '#e5e7eb'} />
-                    </Field>
-                    <Field label="Mileage (km)" hint="optional">
-                      <input type="number" placeholder="e.g. 50000" style={inputSt(false)} {...register('mileage')}
-                        onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = '#e5e7eb'} />
-                    </Field>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-                    <Field label="Fuel Type" required error={errors.fuelType?.message}>
-                      <select style={selectSt(!!errors.fuelType)} {...register('fuelType')}
-                        onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.fuelType ? '#fca5a5' : '#e5e7eb'}>
-                        <option value="">Select fuel type</option>
-                        {FUEL_TYPES.map(f => <option key={f} value={f}>{capFirst(f)}</option>)}
-                      </select>
-                    </Field>
-                    <Field label="Transmission" required error={errors.transmission?.message}>
-                      <select style={selectSt(!!errors.transmission)} {...register('transmission')}
-                        onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.transmission ? '#fca5a5' : '#e5e7eb'}>
-                        <option value="">Select</option>
-                        {TRANSMISSIONS.map(t => <option key={t} value={t}>{capFirst(t)}</option>)}
-                      </select>
-                    </Field>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-                    <Field label="Body Type" hint="optional">
-                      <select style={selectSt(false)} {...register('bodyType')}
-                        onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = '#e5e7eb'}>
-                        <option value="">Any type</option>
-                        {BODY_TYPES.map(b => <option key={b} value={b}>{capFirst(b)}</option>)}
-                      </select>
-                    </Field>
-                    <Field label="Color" hint="optional">
-                      <input placeholder="e.g. White" style={inputSt(false)} {...register('color')}
-                        onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = '#e5e7eb'} />
-                    </Field>
-                  </div>
-                  <Field label="Condition">
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                      {[{ v: 'used', l: 'Used', desc: 'Previously owned' }, { v: 'new', l: 'New', desc: 'Brand new vehicle' }].map(({ v, l, desc }) => {
-                        // Use a hidden input approach
-                        return (
-                          <label key={v} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 12, border: '1.5px solid #e5e7eb', cursor: 'pointer', background: '#f9fafb', transition: 'all 0.15s' }}>
-                            <input type="radio" value={v} style={{ accentColor: '#f59e0b' }} {...register('condition')} />
-                            <div>
-                              <div style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>{l}</div>
-                              <div style={{ fontSize: 11, color: '#94a3b8' }}>{desc}</div>
-                            </div>
-                          </label>
-                        );
-                      })}
-                    </div>
+                  <Field label="Model" required error={errors.model?.message}>
+                    <input placeholder="e.g. Corolla" style={inp(!!errors.model)} {...register('model')}
+                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.model ? '#fca5a5' : '#e5e7eb'} />
                   </Field>
-                </>
-              )}
-
-              {/* ── Step 2: Location ── */}
-              {step === 2 && (
-                <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-                    <Field label="City" required error={errors.city?.message}>
-                      <select style={selectSt(!!errors.city)} {...register('city')}
-                        onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.city ? '#fca5a5' : '#e5e7eb'}>
-                        <option value="">Select city</option>
-                        {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
-                      </select>
-                    </Field>
-                    <Field label="Province" hint="optional">
-                      <input placeholder="e.g. Sindh" style={inputSt(false)} {...register('province')}
-                        onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = '#e5e7eb'} />
-                    </Field>
-                  </div>
-                  <Field label="Description" hint="optional">
-                    <textarea
-                      rows={5}
-                      placeholder="Describe the vehicle's condition, history, modifications, and any issues. Be honest — buyers appreciate transparency."
-                      style={{ ...inputSt(false), resize: 'vertical', lineHeight: 1.6 }}
-                      {...register('description')}
-                      onFocus={e => e.target.style.borderColor = '#f59e0b'}
-                      onBlur={e => e.target.style.borderColor = '#e5e7eb'}
-                    />
-                  </Field>
-                </>
-              )}
-
-              {/* ── Step 3: Photos ── */}
-              {step === 3 && (
-                <div>
-                  {/* Upload zone */}
-                  {images.length < 10 && (
-                    <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', border: '2px dashed #e5e7eb', borderRadius: 16, background: '#fafafa', cursor: 'pointer', transition: 'all 0.15s', marginBottom: 16 }}
-                      onMouseEnter={e => { e.currentTarget.style.borderColor = '#f59e0b'; e.currentTarget.style.background = '#fffbeb'; }}
-                      onMouseLeave={e => { e.currentTarget.style.borderColor = '#e5e7eb'; e.currentTarget.style.background = '#fafafa'; }}
-                    >
-                      <div style={{ width: 52, height: 52, borderRadius: 14, background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
-                        <Image size={24} color="#94a3b8" />
-                      </div>
-                      <div style={{ fontSize: 15, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Click to upload photos</div>
-                      <div style={{ fontSize: 12, color: '#94a3b8' }}>
-                        {images.length === 0 ? 'Up to 10 photos' : `${images.length}/10 uploaded — add ${10 - images.length} more`} · JPG, PNG, WebP
-                      </div>
-                      <input type="file" multiple accept="image/*" style={{ display: 'none' }} onChange={addImages} />
-                    </label>
-                  )}
-
-                  {/* Preview grid */}
-                  {previews.length > 0 && (
-                    <>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#64748b', marginBottom: 10 }}>
-                        {previews.length} photo{previews.length !== 1 ? 's' : ''} selected
-                        {previews.length > 0 && <span style={{ color: '#94a3b8', fontWeight: 400 }}> · First photo is the cover</span>}
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 10 }}>
-                        {previews.map((src, i) => (
-                          <div key={i} style={{ position: 'relative', aspectRatio: '4/3', borderRadius: 12, overflow: 'hidden', background: '#f1f5f9', border: i === 0 ? '2px solid #f59e0b' : '2px solid transparent' }}>
-                            <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                            {i === 0 && (
-                              <div style={{ position: 'absolute', bottom: 4, left: 4, background: '#f59e0b', color: '#fff', fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 20 }}>Cover</div>
-                            )}
-                            <button type="button" onClick={() => removeImg(i)}
-                              style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: '50%', background: 'rgba(15,23,42,0.7)', border: 'none', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                              <X size={12} />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  )}
-
-                  {images.length === 0 && (
-                    <div style={{ marginTop: 16, padding: '12px 16px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, fontSize: 12, color: '#92400e' }}>
-                      💡 Listings with photos get 5x more inquiries. Add at least 3 photos for best results.
-                    </div>
-                  )}
                 </div>
-              )}
-            </motion.div>
-          </AnimatePresence>
-
-          {/* Nav buttons */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 28, paddingTop: 20, borderTop: '1px solid #f8fafc' }}>
-            {step > 0 ? (
-              <button type="button" onClick={() => setStep(s => s - 1)}
-                style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', borderRadius: 12, border: '1.5px solid #e5e7eb', background: '#fff', fontSize: 13, fontWeight: 600, color: '#374151', cursor: 'pointer', transition: 'all 0.15s' }}
-                onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'}
-                onMouseLeave={e => e.currentTarget.style.borderColor = '#e5e7eb'}>
-                <ChevronLeft size={15} /> Back
-              </button>
-            ) : <div />}
-
-            {step < STEPS.length - 1 ? (
-              <button type="button" onClick={nextStep}
-                style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 24px', borderRadius: 12, background: '#f59e0b', color: '#fff', fontSize: 13, fontWeight: 700, border: 'none', cursor: 'pointer', boxShadow: '0 2px 8px rgba(245,158,11,0.3)', transition: 'background 0.15s' }}
-                onMouseEnter={e => e.currentTarget.style.background = '#d97706'}
-                onMouseLeave={e => e.currentTarget.style.background = '#f59e0b'}>
-                Continue <ChevronRight size={15} />
-              </button>
-            ) : (
-              <button type="submit" disabled={loading}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 28px', borderRadius: 12, background: loading ? '#fcd34d' : '#f59e0b', color: '#fff', fontSize: 14, fontWeight: 700, border: 'none', cursor: loading ? 'not-allowed' : 'pointer', boxShadow: '0 4px 16px rgba(245,158,11,0.35)', transition: 'background 0.15s' }}
-                onMouseEnter={e => { if (!loading) e.currentTarget.style.background = '#d97706'; }}
-                onMouseLeave={e => { if (!loading) e.currentTarget.style.background = loading ? '#fcd34d' : '#f59e0b'; }}>
-                {loading
-                  ? <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" style={{ animation: 'spin 0.7s linear infinite' }}><circle cx="12" cy="12" r="10" stroke="rgba(255,255,255,0.3)" strokeWidth="3"/><path d="M12 2a10 10 0 0 1 10 10" stroke="white" strokeWidth="3" strokeLinecap="round"/></svg> Publishing…</>
-                  : <>🚗 Publish Listing</>
-                }
-              </button>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                  <Field label="Year" required error={errors.year?.message}>
+                    <input type="number" placeholder={String(CURRENT_YEAR)} style={inp(!!errors.year)} {...register('year')}
+                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.year ? '#fca5a5' : '#e5e7eb'} />
+                  </Field>
+                  <Field label="Variant" hint="optional">
+                    <input placeholder="e.g. GLI, 1.8 Altis" style={inp(false)} {...register('variant')}
+                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = '#e5e7eb'} />
+                  </Field>
+                </div>
+              </>
             )}
-          </div>
-        </form>
+
+            {/* ── Step 1: Specs ── */}
+            {step === 1 && (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                  <Field label="Price (PKR)" required error={errors.price?.message}>
+                    <input type="number" placeholder="e.g. 2500000" style={inp(!!errors.price)} {...register('price')}
+                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.price ? '#fca5a5' : '#e5e7eb'} />
+                  </Field>
+                  <Field label="Mileage (km)" hint="optional">
+                    <input type="number" placeholder="e.g. 50000" style={inp(false)} {...register('mileage')}
+                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = '#e5e7eb'} />
+                  </Field>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                  <Field label="Fuel Type" required error={errors.fuelType?.message}>
+                    <select style={sel(!!errors.fuelType)} {...register('fuelType')}
+                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.fuelType ? '#fca5a5' : '#e5e7eb'}>
+                      <option value="">Select fuel type</option>
+                      {FUEL_TYPES.map(f => <option key={f} value={f}>{cap(f)}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Transmission" required error={errors.transmission?.message}>
+                    <select style={sel(!!errors.transmission)} {...register('transmission')}
+                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.transmission ? '#fca5a5' : '#e5e7eb'}>
+                      <option value="">Select</option>
+                      {TRANSMISSIONS.map(t => <option key={t} value={t}>{cap(t)}</option>)}
+                    </select>
+                  </Field>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                  <Field label="Body Type" hint="optional">
+                    <select style={sel(false)} {...register('bodyType')}
+                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = '#e5e7eb'}>
+                      <option value="">Any type</option>
+                      {BODY_TYPES.map(b => <option key={b} value={b}>{cap(b)}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Color" hint="optional">
+                    <input placeholder="e.g. White" style={inp(false)} {...register('color')}
+                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = '#e5e7eb'} />
+                  </Field>
+                </div>
+                <Field label="Condition">
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    {[{ v: 'used', l: 'Used', d: 'Previously owned' }, { v: 'new', l: 'New', d: 'Brand new vehicle' }].map(({ v, l, d }) => (
+                      <label key={v} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 12, border: '1.5px solid #e5e7eb', cursor: 'pointer', background: '#f9fafb' }}>
+                        <input type="radio" value={v} style={{ accentColor: '#f59e0b' }} {...register('condition')} />
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>{l}</div>
+                          <div style={{ fontSize: 11, color: '#94a3b8' }}>{d}</div>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                </Field>
+              </>
+            )}
+
+            {/* ── Step 2: Location ── */}
+            {step === 2 && (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                  <Field label="City" required error={errors.city?.message}>
+                    <select style={sel(!!errors.city)} {...register('city')}
+                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = errors.city ? '#fca5a5' : '#e5e7eb'}>
+                      <option value="">Select city</option>
+                      {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Province" hint="optional">
+                    <input placeholder="e.g. Sindh" style={inp(false)} {...register('province')}
+                      onFocus={e => e.target.style.borderColor = '#f59e0b'} onBlur={e => e.target.style.borderColor = '#e5e7eb'} />
+                  </Field>
+                </div>
+                <Field label="Description" hint="optional">
+                  <textarea
+                    rows={5}
+                    placeholder="Describe the vehicle's condition, history, modifications, and any issues."
+                    style={{ ...inp(false), resize: 'vertical', lineHeight: 1.6 }}
+                    {...register('description')}
+                    onFocus={e => e.target.style.borderColor = '#f59e0b'}
+                    onBlur={e => e.target.style.borderColor = '#e5e7eb'}
+                  />
+                </Field>
+              </>
+            )}
+
+            {/* ── Step 3: Photos ── */}
+            {step === 3 && (
+              <div>
+                {images.length < 10 && (
+                  <label
+                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', border: '2px dashed #e5e7eb', borderRadius: 16, background: '#fafafa', cursor: 'pointer', transition: 'all 0.15s', marginBottom: 16 }}
+                    onMouseEnter={e => { e.currentTarget.style.borderColor = '#f59e0b'; e.currentTarget.style.background = '#fffbeb'; }}
+                    onMouseLeave={e => { e.currentTarget.style.borderColor = '#e5e7eb'; e.currentTarget.style.background = '#fafafa'; }}
+                  >
+                    <div style={{ width: 52, height: 52, borderRadius: 14, background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+                      <Image size={24} color="#94a3b8" />
+                    </div>
+                    <div style={{ fontSize: 15, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Click to upload photos</div>
+                    <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                      {images.length === 0 ? 'Up to 10 photos' : `${images.length}/10 — add ${10 - images.length} more`} · JPG, PNG, WebP
+                    </div>
+                    <input type="file" multiple accept="image/*" style={{ display: 'none' }} onChange={addImages} />
+                  </label>
+                )}
+
+                {previews.length > 0 && (
+                  <>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#64748b', marginBottom: 10 }}>
+                      {previews.length} photo{previews.length !== 1 ? 's' : ''} selected
+                      <span style={{ color: '#94a3b8', fontWeight: 400 }}> · First photo is the cover</span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 10 }}>
+                      {previews.map((src, i) => (
+                        <div key={i} style={{ position: 'relative', aspectRatio: '4/3', borderRadius: 12, overflow: 'hidden', background: '#f1f5f9', border: i === 0 ? '2px solid #f59e0b' : '2px solid transparent' }}>
+                          <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                          {i === 0 && (
+                            <div style={{ position: 'absolute', bottom: 4, left: 4, background: '#f59e0b', color: '#fff', fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 20 }}>Cover</div>
+                          )}
+                          <button type="button" onClick={() => removeImg(i)}
+                            style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: '50%', background: 'rgba(15,23,42,0.7)', border: 'none', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <X size={12} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {images.length === 0 && (
+                  <div style={{ marginTop: 16, padding: '12px 16px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, fontSize: 12, color: '#92400e' }}>
+                    💡 Listings with photos get 5x more inquiries. Add at least 3 photos for best results.
+                  </div>
+                )}
+              </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
+
+        {/* Navigation buttons */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 28, paddingTop: 20, borderTop: '1px solid #f8fafc' }}>
+          {step > 0 ? (
+            <button type="button" onClick={() => setStep(s => s - 1)}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', borderRadius: 12, border: '1.5px solid #e5e7eb', background: '#fff', fontSize: 13, fontWeight: 600, color: '#374151', cursor: 'pointer', transition: 'all 0.15s' }}
+              onMouseEnter={e => e.currentTarget.style.borderColor = '#94a3b8'}
+              onMouseLeave={e => e.currentTarget.style.borderColor = '#e5e7eb'}>
+              <ChevronLeft size={15} /> Back
+            </button>
+          ) : <div />}
+
+          {step < STEPS.length - 1 ? (
+            <button type="button" onClick={nextStep}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 24px', borderRadius: 12, background: '#f59e0b', color: '#fff', fontSize: 13, fontWeight: 700, border: 'none', cursor: 'pointer', boxShadow: '0 2px 8px rgba(245,158,11,0.3)', transition: 'background 0.15s' }}
+              onMouseEnter={e => e.currentTarget.style.background = '#d97706'}
+              onMouseLeave={e => e.currentTarget.style.background = '#f59e0b'}>
+              Continue <ChevronRight size={15} />
+            </button>
+          ) : (
+            <button type="button" onClick={publish} disabled={loading}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 28px', borderRadius: 12, background: loading ? '#fcd34d' : '#f59e0b', color: '#fff', fontSize: 14, fontWeight: 700, border: 'none', cursor: loading ? 'not-allowed' : 'pointer', boxShadow: '0 4px 16px rgba(245,158,11,0.35)', transition: 'background 0.15s' }}
+              onMouseEnter={e => { if (!loading) e.currentTarget.style.background = '#d97706'; }}
+              onMouseLeave={e => { if (!loading) e.currentTarget.style.background = loading ? '#fcd34d' : '#f59e0b'; }}>
+              {loading
+                ? <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" style={{ animation: 'spin 0.7s linear infinite' }}><circle cx="12" cy="12" r="10" stroke="rgba(255,255,255,0.3)" strokeWidth="3"/><path d="M12 2a10 10 0 0 1 10 10" stroke="white" strokeWidth="3" strokeLinecap="round"/></svg> Publishing…</>
+                : <>🚗 Publish Listing</>
+              }
+            </button>
+          )}
+        </div>
       </div>
 
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
