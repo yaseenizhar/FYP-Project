@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # AutoMarket — Pakistan's Vehicle Marketplace
 
 A full-stack PakWheels-style vehicle marketplace built with the MERN stack. Buyers can browse, search, compare, and favorite vehicles. Sellers manage listings through a dashboard. Real-time chat connects buyers and sellers directly.
@@ -161,3 +162,7 @@ Open `http://localhost:5174`
 | Create listings | ✗ | ✗ | ✓ | — |
 | Seller dashboard | ✗ | ✗ | ✓ | — |
 | Admin panel | ✗ | ✗ | ✗ | ✓ |
+=======
+# FYP-Project
+final year project
+>>>>>>> 2040567555735fbe6bcaa1c496756c5936637a22
