@@ -22,11 +22,17 @@ const vehicleSchema = new mongoose.Schema(
     status: { type: String, enum: ['active', 'sold', 'draft'], default: 'active' },
     views: { type: Number, default: 0 },
     isFeatured: { type: Boolean, default: false },
+    source: { type: String, default: 'user', trim: true },
+    sourceId: { type: String, trim: true },
+    sourceUrl: { type: String, trim: true },
+    specs: { type: mongoose.Schema.Types.Mixed, default: {} },
+    scrapedAt: { type: Date },
   },
   { timestamps: true }
 );
 
 vehicleSchema.index({ title: 'text', make: 'text', model: 'text', description: 'text' });
 vehicleSchema.index({ make: 1, model: 1, year: 1, price: 1, city: 1 });
+vehicleSchema.index({ sourceId: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model('Vehicle', vehicleSchema);

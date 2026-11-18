@@ -1,22 +1,33 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Search, Shield, Zap, Users, ArrowRight, Star, ChevronDown } from 'lucide-react';
+import { Search, Shield, Zap, Users, ArrowRight, Star } from 'lucide-react';
 import { MAKES, CITIES } from '../utils/formatters';
 
 const POPULAR_MAKES = ['Toyota', 'Honda', 'Suzuki', 'Kia', 'Hyundai'];
-const MAKES_BROWSE = ['Toyota', 'Honda', 'Suzuki', 'Kia', 'Hyundai', 'Nissan', 'Mitsubishi', 'BMW', 'Mercedes-Benz', 'Audi'];
+const MAKES_BROWSE = [
+  { name: 'Toyota', logo: 'https://cdn.simpleicons.org/toyota/EB0A1E' },
+  { name: 'Honda', logo: 'https://cdn.simpleicons.org/honda/E40521' },
+  { name: 'Suzuki', logo: 'https://cdn.simpleicons.org/suzuki/E30613' },
+  { name: 'Kia', logo: 'https://cdn.simpleicons.org/kia/05141F' },
+  { name: 'Hyundai', logo: 'https://cdn.simpleicons.org/hyundai/002C5F' },
+  { name: 'Nissan', logo: 'https://cdn.simpleicons.org/nissan/C3002F' },
+  { name: 'Mitsubishi', logo: 'https://cdn.simpleicons.org/mitsubishi/E60012' },
+  { name: 'BMW', logo: 'https://cdn.simpleicons.org/bmw/0066B1' },
+  { name: 'Mercedes-Benz', logo: 'https://upload.wikimedia.org/wikipedia/commons/9/90/Mercedes-Logo.svg' },
+  { name: 'Audi', logo: 'https://cdn.simpleicons.org/audi/BB0A30' },
+];
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const [search, setSearch] = useState({ make: '', city: '', priceMax: '' });
+  const [search, setSearch] = useState({ make: '', city: '', maxPrice: '' });
 
   const handleSearch = (e) => {
     e.preventDefault();
     const p = new URLSearchParams();
     if (search.make) p.set('make', search.make);
     if (search.city) p.set('city', search.city);
-    if (search.priceMax) p.set('priceMax', search.priceMax);
+    if (search.maxPrice) p.set('maxPrice', search.maxPrice);
     navigate(`/vehicles?${p.toString()}`);
   };
 
@@ -75,8 +86,8 @@ export default function HomePage() {
                     </select>
                   </SearchField>
                   <SearchField label="Max Budget (PKR)">
-                    <input type="number" placeholder="Any price" value={search.priceMax}
-                      onChange={e => setSearch({ ...search, priceMax: e.target.value })}
+                    <input type="number" placeholder="Any price" value={search.maxPrice}
+                      onChange={e => setSearch({ ...search, maxPrice: e.target.value })}
                       style={{ width: '100%', border: 'none', background: 'transparent', fontSize: 14, fontWeight: 500, color: '#0f172a', outline: 'none' }}
                     />
                   </SearchField>
@@ -165,14 +176,25 @@ export default function HomePage() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12 }} className="make-grid">
             {MAKES_BROWSE.map((make, i) => (
-              <motion.button key={make}
+              <motion.button key={make.name}
                 initial={{ opacity: 0, scale: 0.93 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ delay: i * 0.04 }}
-                onClick={() => navigate(`/vehicles?make=${make}`)}
+                onClick={() => navigate(`/vehicles?make=${encodeURIComponent(make.name)}`)}
+                aria-label={`Browse ${make.name} vehicles`}
                 style={{ background: '#fff', borderRadius: 16, padding: '16px 8px', border: '1px solid #e2e8f0', cursor: 'pointer', textAlign: 'center', transition: 'all 0.2s' }}
                 onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.1)'; e.currentTarget.style.borderColor = '#fde68a'; }}
                 onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = '#e2e8f0'; }}>
-                <div style={{ width: 40, height: 40, background: '#f8fafc', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 8px', fontSize: 20 }}>🚗</div>
-                <span style={{ fontSize: 12, fontWeight: 600, color: '#334155' }}>{make}</span>
+                <div style={{ width: 48, height: 48, background: '#f8fafc', borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 8px', padding: 9 }}>
+                  <img
+                    src={make.logo}
+                    alt={`${make.name} logo`}
+                    width={30}
+                    height={30}
+                    loading="lazy"
+                    decoding="async"
+                    style={{ width: 30, height: 30, objectFit: 'contain' }}
+                  />
+                </div>
+                <span style={{ fontSize: 12, fontWeight: 600, color: '#334155' }}>{make.name}</span>
               </motion.button>
             ))}
           </div>

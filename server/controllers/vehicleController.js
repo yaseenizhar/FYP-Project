@@ -12,6 +12,18 @@ function deleteLocalFile(publicId) {
   fs.unlink(filePath, () => {});
 }
 
+const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const firstQueryValue = (value) => (Array.isArray(value) ? value[0] : value);
+
+const toNumber = (value) => {
+  if (value === undefined || value === null || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const SORT_FIELDS = new Set(['createdAt', 'price', 'year', 'views', 'mileage']);
+
 exports.createVehicle = catchAsync(async (req, res) => {
   const images = (req.files || []).map((f) => ({
     url: `/uploads/vehicles/${f.filename}`,
@@ -90,60 +102,86 @@ exports.removeImage = catchAsync(async (req, res, next) => {
 });
 
 exports.getVehicles = catchAsync(async (req, res) => {
-  const {
-    make, model, yearMin, yearMax, priceMin, priceMax,
-    city, fuelType, transmission, bodyType, condition,
-    status = 'active', sort = '-createdAt',
-    page = 1, limit = 12, q, search,
-  } = req.query;
+  const get = (key) => {
+    const value = firstQueryValue(req.query[key]);
+    return typeof value === 'string' ? value.trim() : value;
+  };
+
+  const status = get('status') || 'active';
+  const sortRaw = get('sort') || '-createdAt';
+  const sortField = sortRaw.startsWith('-') ? sortRaw.slice(1) : sortRaw;
+  const sort = SORT_FIELDS.has(sortField) ? sortRaw : '-createdAt';
+  const page = Math.max(1, parseInt(get('page'), 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(get('limit'), 10) || 12));
 
   const filter = { status };
 
-  if (make)         filter.make         = new RegExp(make, 'i');
-  if (model)        filter.model        = new RegExp(model, 'i');
-  if (city)         filter.city         = new RegExp(city, 'i');
-  if (fuelType)     filter.fuelType     = fuelType;
-  if (transmission) filter.transmission = transmission;
-  if (bodyType)     filter.bodyType     = bodyType;
-  if (condition)    filter.condition    = condition;
+  const addTextFilter = (field, rawValue) => {
+    if (!rawValue) return;
+    filter[field] = new RegExp(escapeRegex(rawValue), 'i');
+  };
 
-  if (yearMin || yearMax) {
-    filter.year = {};
-    if (yearMin) filter.year.$gte = Number(yearMin);
-    if (yearMax) filter.year.$lte = Number(yearMax);
-  }
-  if (priceMin || priceMax) {
-    filter.price = {};
-    if (priceMin) filter.price.$gte = Number(priceMin);
-    if (priceMax) filter.price.$lte = Number(priceMax);
-  }
+  const addEnumFilter = (field, rawValue) => {
+    if (!rawValue) return;
+    filter[field] = new RegExp(`^${escapeRegex(rawValue)}$`, 'i');
+  };
 
-  // Full-text search with OR fallback
-  const searchTerm = (search || q || '').trim();
+  const addRange = (field, minRaw, maxRaw) => {
+    let min = toNumber(minRaw);
+    let max = toNumber(maxRaw);
+    if (min === null && max === null) return;
+    if (min !== null && max !== null && min > max) [min, max] = [max, min];
+    filter[field] = {};
+    if (min !== null) filter[field].$gte = min;
+    if (max !== null) filter[field].$lte = max;
+  };
+
+  addTextFilter('make', get('make'));
+  addTextFilter('model', get('model'));
+  addTextFilter('city', get('city'));
+  addEnumFilter('fuelType', get('fuelType'));
+  addEnumFilter('transmission', get('transmission'));
+  addEnumFilter('bodyType', get('bodyType'));
+  addEnumFilter('condition', get('condition'));
+
+  addRange(
+    'year',
+    get('fromYear') || get('yearMin'),
+    get('toYear') || get('yearMax')
+  );
+  addRange(
+    'price',
+    get('minPrice') || get('priceMin'),
+    get('maxPrice') || get('priceMax')
+  );
+
+  // Keyword search with OR fallback
+  const searchTerm = get('search') || get('q');
   if (searchTerm) {
+    const searchRegex = new RegExp(escapeRegex(searchTerm), 'i');
     filter.$or = [
-      { title: new RegExp(searchTerm, 'i') },
-      { make:  new RegExp(searchTerm, 'i') },
-      { model: new RegExp(searchTerm, 'i') },
-      { city:  new RegExp(searchTerm, 'i') },
+      { title: searchRegex },
+      { make: searchRegex },
+      { model: searchRegex },
+      { city: searchRegex },
     ];
   }
 
-  const skip = (Number(page) - 1) * Number(limit);
+  const skip = (page - 1) * limit;
   const [vehicles, total] = await Promise.all([
     Vehicle.find(filter)
       .populate('seller', 'name avatar city')
       .sort(sort)
       .skip(skip)
-      .limit(Number(limit)),
+      .limit(limit),
     Vehicle.countDocuments(filter),
   ]);
 
   res.status(200).json({
     status: 'success',
     total,
-    page: Number(page),
-    pages: Math.ceil(total / Number(limit)),
+    page,
+    pages: Math.ceil(total / limit),
     vehicles,
   });
 });

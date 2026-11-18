@@ -5,6 +5,7 @@ import api from '../../utils/axios';
 import VehicleCard from '../../components/vehicles/VehicleCard';
 import FilterSidebar from '../../components/vehicles/FilterSidebar';
 import { VehicleCardSkeleton } from '../../components/ui/Skeleton';
+import useDebounce from '../../hooks/useDebounce';
 import { Car, SlidersHorizontal, ChevronDown } from 'lucide-react';
 
 const SORT_OPTIONS = [
@@ -24,11 +25,14 @@ export default function ListingsPage() {
 
   const page = Number(params.get('page') || 1);
   const sort = params.get('sort') || '-createdAt';
+  const queryString = params.toString();
+  const debouncedQuery = useDebounce(queryString, 300);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    api.get('/vehicles', { params: Object.fromEntries(params) })
+    const query = Object.fromEntries(new URLSearchParams(debouncedQuery));
+    api.get('/vehicles', { params: query })
       .then((res) => {
         if (cancelled) return;
         setVehicles(res.data.vehicles);
@@ -38,7 +42,7 @@ export default function ListingsPage() {
       .catch(() => { if (!cancelled) setVehicles([]); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [params.toString()]);
+  }, [debouncedQuery]);
 
   const setPage = (p) => {
     const next = new URLSearchParams(params);

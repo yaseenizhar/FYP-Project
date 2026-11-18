@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Car, Menu, X, Bell, Heart, MessageCircle, ChevronDown, LogOut, User, LayoutDashboard, Shield, Plus, Search } from 'lucide-react';
+import { Car, CarFront, CalendarDays, Menu, X, Bell, Heart, MessageCircle, ChevronDown, LogOut, User, LayoutDashboard, Shield, Plus, Search } from 'lucide-react';
 import { logoutUser } from '../../features/auth/authSlice';
 import { toast } from 'sonner';
 import api from '../../utils/axios';
@@ -82,8 +82,19 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop nav links */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }} className="hidden-mobile">
-          <NavLink to="/vehicles">Browse Vehicles</NavLink>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} className="hidden-mobile">
+          <PillNavLink to="/vehicles" icon={<CarFront size={16} />} chevron>Browse Vehicles</PillNavLink>
+          <PillNavLink
+            to="/rentals"
+            icon={
+              <span className="relative inline-flex items-center justify-center">
+                <CalendarDays size={16} />
+                <CarFront size={8} className="absolute -right-1 -bottom-0.5 rounded-full bg-amber-50" />
+              </span>
+            }
+          >
+            Car Rental
+          </PillNavLink>
           {isAuthenticated && user?.role === 'seller' && <NavLink to="/dashboard">Dashboard</NavLink>}
         </div>
 
@@ -248,6 +259,7 @@ export default function Navbar() {
               )}
               {[
                 { to: '/vehicles', label: 'Browse Vehicles' },
+                { to: '/rentals', label: 'Car Rental' },
                 ...(isAuthenticated ? [
                   { to: '/favorites', label: 'Favorites' },
                   { to: '/chat', label: 'Messages' },
@@ -285,6 +297,27 @@ export default function Navbar() {
         }
       `}</style>
     </nav>
+  );
+}
+
+function PillNavLink({ to, icon, children, chevron = false }) {
+  const { pathname } = useLocation();
+  const active = pathname === to || pathname.startsWith(`${to}/`);
+
+  return (
+    <Link
+      to={to}
+      aria-current={active ? 'page' : undefined}
+      className={`inline-flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-medium transition-colors ${
+        active
+          ? 'border-amber-300 bg-amber-100 text-neutral-900'
+          : 'border-amber-200/60 bg-[#FDF2E3] text-neutral-700 hover:bg-amber-100/80'
+      }`}
+    >
+      {icon}
+      <span>{children}</span>
+      {chevron && <ChevronDown size={14} className="text-neutral-500" />}
+    </Link>
   );
 }
 

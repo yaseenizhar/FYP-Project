@@ -11,6 +11,7 @@ import HomePage          from './pages/HomePage';
 import LoginPage         from './pages/auth/LoginPage';
 import RegisterPage      from './pages/auth/RegisterPage';
 import ListingsPage      from './pages/listings/ListingsPage';
+import CarRentalPage     from './pages/CarRentalPage';
 import ListingDetailPage from './pages/listings/ListingDetailPage';
 import ComparePage       from './pages/listings/ComparePage';
 import FavoritesPage     from './pages/FavoritesPage';
@@ -44,6 +45,7 @@ export default function App() {
           <Route element={<MainLayout />}>
             <Route path="/"        element={<HomePage />} />
             <Route path="/vehicles" element={<ListingsPage />} />
+            <Route path="/rentals"  element={<CarRentalPage />} />
             <Route path="/vehicles/:id" element={<ListingDetailPage />} />
             <Route path="/compare"      element={<ComparePage />} />
             <Route path="/sellers/:sellerId" element={<SellerProfilePage />} />

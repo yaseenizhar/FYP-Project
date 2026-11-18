@@ -45,6 +45,7 @@ function BackToTopButton() {
 }
 
 export default function MainLayout() {
+  const { pathname } = useLocation();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <ScrollToTop />
@@ -52,7 +53,9 @@ export default function MainLayout() {
       <main style={{ flex: 1, paddingTop: 64 }}>
         <Outlet />
       </main>
-      <Footer />
+      <div style={{ marginTop: pathname === '/rentals' ? 64 : 0 }}>
+        <Footer />
+      </div>
       <BackToTopButton />
     </div>
   );

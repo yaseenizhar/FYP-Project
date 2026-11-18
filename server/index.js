@@ -72,12 +72,14 @@ app.use('/api/favorites', favoriteRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/reviews', reviewRoutes);
+const colors = require('colors');
+
 
 app.all('/{*splat}', (req, res, next) => next(new AppError(`Route ${req.originalUrl} not found.`, 404)));
 app.use(errorHandler);
 
 connectDB().then(() => {
   server.listen(process.env.PORT, () => {
-    console.log(`Server running on port ${process.env.PORT}`);
+    console.log(`Server running on port ${process.env.PORT}`.bgBlue.black);
   });
 });
