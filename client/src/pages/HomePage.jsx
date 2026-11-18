@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Search, Shield, Zap, Users, ArrowRight, Star } from 'lucide-react';
 import { MAKES, CITIES } from '../utils/formatters';
+import bmwLogo from '../assets/bmw-logo.svg';
 
 const POPULAR_MAKES = ['Toyota', 'Honda', 'Suzuki', 'Kia', 'Hyundai'];
 const MAKES_BROWSE = [
@@ -13,7 +14,7 @@ const MAKES_BROWSE = [
   { name: 'Hyundai', logo: 'https://cdn.simpleicons.org/hyundai/002C5F' },
   { name: 'Nissan', logo: 'https://cdn.simpleicons.org/nissan/C3002F' },
   { name: 'Mitsubishi', logo: 'https://cdn.simpleicons.org/mitsubishi/E60012' },
-  { name: 'BMW', logo: 'https://cdn.simpleicons.org/bmw/0066B1' },
+  { name: 'BMW', logo: bmwLogo },
   { name: 'Mercedes-Benz', logo: 'https://upload.wikimedia.org/wikipedia/commons/9/90/Mercedes-Logo.svg' },
   { name: 'Audi', logo: 'https://cdn.simpleicons.org/audi/BB0A30' },
 ];
