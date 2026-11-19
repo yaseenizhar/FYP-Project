@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import api from '../../utils/axios';
 import { rateFor } from './rentalData';
 
 const formatPKR = (n) => `PKR ${Number(n).toLocaleString('en-PK')}`;
@@ -32,6 +33,7 @@ export default function BookingModal({ car, mode, location, pickup, dropoff, day
   const [cnic, setCnic] = useState('');
   const [notes, setNotes] = useState('');
   const [attempted, setAttempted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [closing, setClosing] = useState(false);
   const closeRef = useRef(false);
 
@@ -68,13 +70,38 @@ export default function BookingModal({ car, mode, location, pickup, dropoff, day
     window.setTimeout(onClose, 180);
   };
 
-  const confirm = () => {
+  const confirm = async () => {
     setAttempted(true);
     if (!name.trim() || !/^[0-9+\-\s]{7,}$/.test(phone.trim())) return;
-    toast.success(`Booking confirmed for ${car.name}`, {
-      description: `${mode} · ${formatPKR(total)} · We'll contact you on WhatsApp shortly.`,
-    });
-    close();
+    setSubmitting(true);
+    try {
+      const payload = {
+        name: name.trim(),
+        phone: phone.trim(),
+        cnic: cnic.trim(),
+        notes: notes.trim(),
+        carName: car.name,
+        bookingMode: mode,
+        pickupLocation: location?.address || '',
+        pickupDate: pickup?.date ? new Date(pickup.date).toISOString() : '',
+        pickupTime: pickup?.time || '',
+        dropoffDate: dropoff?.date ? new Date(dropoff.date).toISOString() : '',
+        dropoffTime: dropoff?.time || '',
+        days,
+        total,
+      };
+      const { data } = await api.post('/rental-bookings', payload);
+      toast.success(data?.message || `Booking confirmed for ${car.name}`, {
+        description: data?.booking?.whatsappStatus === 'sent'
+          ? "We'll contact you on WhatsApp shortly."
+          : 'Booking saved. WhatsApp notification could not be sent.',
+      });
+      close();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to confirm booking');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -216,9 +243,10 @@ export default function BookingModal({ car, mode, location, pickup, dropoff, day
             <button
               type="button"
               onClick={confirm}
-              className="w-full rounded-xl bg-amber-500 py-4 text-[15px] font-semibold text-white shadow-lg shadow-amber-500/20 transition-all hover:bg-amber-600 active:scale-[0.99]"
+              disabled={submitting}
+              className="w-full rounded-xl bg-amber-500 py-4 text-[15px] font-semibold text-white shadow-lg shadow-amber-500/20 transition-all hover:bg-amber-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              Confirm Booking
+              {submitting ? 'Confirming...' : 'Confirm Booking'}
             </button>
             <p className="mt-3 text-center text-[11px] leading-relaxed text-neutral-400">
               No payment is taken online. Our team will confirm availability before pickup.
