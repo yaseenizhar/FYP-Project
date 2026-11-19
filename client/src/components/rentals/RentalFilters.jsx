@@ -72,53 +72,78 @@ function FilterContent({ filters, onChange, counts, onClear }) {
         ))}
       </FilterGroup>
 
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-neutral-400">
-            Price range / day
-          </span>
-          <span className="text-[11px] font-semibold text-amber-700">
-            PKR {filters.priceMin.toLocaleString()} – {filters.priceMax.toLocaleString()}
-          </span>
-        </div>
-        <div className="space-y-2">
-          <div>
-            <div className="mb-1 flex justify-between text-[10px] text-neutral-400">
-              <span>Min</span>
-              <span>Max</span>
-            </div>
+      <div className="space-y-3">
+        <span className="block text-[11px] font-semibold uppercase tracking-wide text-neutral-400">
+          Price range / day
+        </span>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex flex-col gap-1">
+            <span className="text-[10px] font-medium text-neutral-500">Min (PKR)</span>
             <input
-              type="range"
+              type="number"
               min={PRICE_MIN}
-              max={PRICE_MAX}
+              max={filters.priceMax - 500}
               step={500}
               value={filters.priceMin}
-              onChange={(e) =>
-                set({ priceMin: Math.min(Number(e.target.value), filters.priceMax - 500) })
-              }
-              className="w-full accent-amber-500"
+              onChange={(e) => {
+                const v = e.target.value === '' ? PRICE_MIN : Number(e.target.value);
+                if (!Number.isFinite(v)) return;
+                set({ priceMin: Math.max(PRICE_MIN, Math.min(v, filters.priceMax - 500)) });
+              }}
+              className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-[12.5px] font-medium text-neutral-800 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/30"
               aria-label="Minimum price"
             />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[10px] font-medium text-neutral-500">Max (PKR)</span>
             <input
-              type="range"
-              min={PRICE_MIN}
+              type="number"
+              min={filters.priceMin + 500}
               max={PRICE_MAX}
               step={500}
               value={filters.priceMax}
-              onChange={(e) =>
-                set({ priceMax: Math.max(Number(e.target.value), filters.priceMin + 500) })
-              }
-              className="mt-1 w-full accent-amber-500"
+              onChange={(e) => {
+                const v = e.target.value === '' ? PRICE_MAX : Number(e.target.value);
+                if (!Number.isFinite(v)) return;
+                set({ priceMax: Math.min(PRICE_MAX, Math.max(v, filters.priceMin + 500)) });
+              }}
+              className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-[12.5px] font-medium text-neutral-800 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/30"
               aria-label="Maximum price"
             />
-          </div>
+          </label>
+        </div>
+        <div className="space-y-2">
+          <input
+            type="range"
+            min={PRICE_MIN}
+            max={PRICE_MAX}
+            step={500}
+            value={filters.priceMin}
+            onChange={(e) =>
+              set({ priceMin: Math.min(Number(e.target.value), filters.priceMax - 500) })
+            }
+            className="w-full accent-amber-500"
+            aria-label="Minimum price slider"
+          />
+          <input
+            type="range"
+            min={PRICE_MIN}
+            max={PRICE_MAX}
+            step={500}
+            value={filters.priceMax}
+            onChange={(e) =>
+              set({ priceMax: Math.max(Number(e.target.value), filters.priceMin + 500) })
+            }
+            className="w-full accent-amber-500"
+            aria-label="Maximum price slider"
+          />
         </div>
       </div>
 
       <button
         type="button"
         onClick={onClear}
-        className="w-full rounded-xl border border-neutral-200 bg-white py-2 text-[12.5px] font-semibold text-neutral-700 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"
+        className="mt-4 w-full rounded-xl border border-neutral-200 bg-white py-2.5 text-[12.5px] font-semibold text-neutral-700 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"
       >
         Clear All Filters
       </button>

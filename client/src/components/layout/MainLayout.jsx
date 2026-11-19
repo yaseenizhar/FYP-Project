@@ -53,7 +53,7 @@ export default function MainLayout() {
       <main style={{ flex: 1, paddingTop: 64 }}>
         <Outlet />
       </main>
-      <div style={{ marginTop: pathname === '/rentals' ? 64 : 0 }}>
+      <div className={pathname === '/rentals' ? 'mt-16' : ''}>
         <Footer />
       </div>
       <BackToTopButton />

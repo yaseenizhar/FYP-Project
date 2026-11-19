@@ -81,6 +81,13 @@ export default function CarRentalPage() {
     });
   }, [filters]);
 
+  const locationLabel = useMemo(() => {
+    const addr = location?.address || '';
+    if (!addr) return '';
+    const cityMatch = addr.match(/Karachi|Lahore|Islamabad|Rawalpindi|Faisalabad|Multan|Peshawar|Quetta|Sialkot|Gujranwala/i);
+    return cityMatch ? cityMatch[0] : addr.split(',')[0].trim();
+  }, [location]);
+
   const handlePickupChange = (date, time) => {
     setPickup({ date, time });
     if (combine(date, time) >= combine(dropoff.date, dropoff.time)) {
@@ -203,16 +210,15 @@ export default function CarRentalPage() {
         </div>
       </section>
 
-      <section ref={resultsRef} className="mx-auto max-w-[1280px] px-4 pb-20 pt-10 sm:px-6">
-        <div className="my-6 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-5 text-center shadow-[0_12px_35px_rgba(245,158,11,0.28)]">
-          <h2 className="font-heading text-xl font-bold tracking-tight text-white sm:text-2xl">Available rental cars</h2>
-          <p className="mt-1 text-[12.5px] font-medium text-white/90">
-            {filteredCars.length} {filteredCars.length === 1 ? 'vehicle' : 'vehicles'} match your filters
-          </p>
+      <section ref={resultsRef} className="mx-auto max-w-[1280px] px-4 pb-16 pt-8 sm:px-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-950">
+          <span>
+            {filteredCars.length} {filteredCars.length === 1 ? 'Vehicle' : 'Vehicles'} Available{locationLabel ? ` in ${locationLabel}` : ''}
+          </span>
           <button
             type="button"
             onClick={() => setMobileFiltersOpen(true)}
-            className="mt-3 inline-flex items-center gap-2 rounded-xl border border-white/40 bg-white/15 px-4 py-2 text-[12.5px] font-semibold text-white backdrop-blur transition-colors hover:bg-white/25 lg:hidden"
+            className="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-white/70 px-3 py-1.5 text-[12.5px] font-semibold text-amber-900 transition-colors hover:bg-white lg:hidden"
           >
             <SlidersHorizontal size={14} /> Filters
           </button>
