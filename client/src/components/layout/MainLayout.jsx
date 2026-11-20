@@ -47,13 +47,13 @@ function BackToTopButton() {
 export default function MainLayout() {
   const { pathname } = useLocation();
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+    <div className="flex min-h-screen w-full flex-col overflow-x-hidden">
       <ScrollToTop />
       <Navbar />
-      <main style={{ flex: 1, paddingTop: 64 }}>
+      <main className="flex-1 w-full" style={{ paddingTop: 64 }}>
         <Outlet />
       </main>
-      <div className={pathname === '/rentals' ? 'mt-16' : ''}>
+      <div className={pathname === '/rentals' ? 'mt-0' : ''}>
         <Footer />
       </div>
       <BackToTopButton />

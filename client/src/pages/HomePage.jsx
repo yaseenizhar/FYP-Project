@@ -164,6 +164,36 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* ══ CTA ══ */}
+      <section style={{ padding: '80px 0', background: '#0f172a', position: 'relative', overflow: 'hidden' }}>
+        <div style={{ position: 'absolute', top: '-100px', left: '20%', width: 400, height: 400, background: 'rgba(245,158,11,0.12)', borderRadius: '50%', filter: 'blur(80px)' }} />
+        <div style={{ position: 'absolute', bottom: '-80px', right: '15%', width: 300, height: 300, background: 'rgba(245,158,11,0.08)', borderRadius: '50%', filter: 'blur(80px)' }} />
+        <div style={{ position: 'relative', maxWidth: 680, margin: '0 auto', padding: '0 24px', textAlign: 'center' }}>
+          <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+            <span style={{ fontSize: 40, display: 'block', marginBottom: 16 }}>🚗</span>
+            <h2 style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.5rem)', fontWeight: 800, color: '#fff', marginBottom: 16, letterSpacing: '-0.5px' }}>
+              Ready to sell your vehicle?
+            </h2>
+            <p style={{ fontSize: 16, color: '#64748b', lineHeight: 1.7, marginBottom: 36 }}>
+              Reach thousands of buyers across Pakistan. Post your first ad — completely free.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+              <Link to="/register"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#f59e0b', color: '#fff', fontWeight: 700, fontSize: 15, padding: '14px 28px', borderRadius: 12, textDecoration: 'none', boxShadow: '0 4px 20px rgba(245,158,11,0.4)', transition: 'background 0.15s' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#d97706'}
+                onMouseLeave={e => e.currentTarget.style.background = '#f59e0b'}>
+                Get Started Free <ArrowRight size={16} />
+              </Link>
+              <Link to="/vehicles"
+                style={{ fontSize: 14, color: '#64748b', textDecoration: 'none', fontWeight: 500, transition: 'color 0.15s' }}
+                onMouseEnter={e => e.currentTarget.style.color = '#fff'}
+                onMouseLeave={e => e.currentTarget.style.color = '#64748b'}>
+                Browse listings instead →
+              </Link>
+            </div>
+          </motion.div>
+        </div>
+      </section>
       {/* ══ BROWSE BY MAKE ══ */}
       <section style={{ padding: '64px 0', background: '#f8fafc' }}>
         <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 24px' }}>
@@ -202,36 +232,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ══ CTA ══ */}
-      <section style={{ padding: '80px 0', background: '#0f172a', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: '-100px', left: '20%', width: 400, height: 400, background: 'rgba(245,158,11,0.12)', borderRadius: '50%', filter: 'blur(80px)' }} />
-        <div style={{ position: 'absolute', bottom: '-80px', right: '15%', width: 300, height: 300, background: 'rgba(245,158,11,0.08)', borderRadius: '50%', filter: 'blur(80px)' }} />
-        <div style={{ position: 'relative', maxWidth: 680, margin: '0 auto', padding: '0 24px', textAlign: 'center' }}>
-          <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-            <span style={{ fontSize: 40, display: 'block', marginBottom: 16 }}>🚗</span>
-            <h2 style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.5rem)', fontWeight: 800, color: '#fff', marginBottom: 16, letterSpacing: '-0.5px' }}>
-              Ready to sell your vehicle?
-            </h2>
-            <p style={{ fontSize: 16, color: '#64748b', lineHeight: 1.7, marginBottom: 36 }}>
-              Reach thousands of buyers across Pakistan. Post your first ad — completely free.
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-              <Link to="/register"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#f59e0b', color: '#fff', fontWeight: 700, fontSize: 15, padding: '14px 28px', borderRadius: 12, textDecoration: 'none', boxShadow: '0 4px 20px rgba(245,158,11,0.4)', transition: 'background 0.15s' }}
-                onMouseEnter={e => e.currentTarget.style.background = '#d97706'}
-                onMouseLeave={e => e.currentTarget.style.background = '#f59e0b'}>
-                Get Started Free <ArrowRight size={16} />
-              </Link>
-              <Link to="/vehicles"
-                style={{ fontSize: 14, color: '#64748b', textDecoration: 'none', fontWeight: 500, transition: 'color 0.15s' }}
-                onMouseEnter={e => e.currentTarget.style.color = '#fff'}
-                onMouseLeave={e => e.currentTarget.style.color = '#64748b'}>
-                Browse listings instead →
-              </Link>
-            </div>
-          </motion.div>
-        </div>
-      </section>
 
       <style>{`
         @media (max-width: 640px) {

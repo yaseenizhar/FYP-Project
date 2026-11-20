@@ -81,13 +81,6 @@ export default function CarRentalPage() {
     });
   }, [filters]);
 
-  const locationLabel = useMemo(() => {
-    const addr = location?.address || '';
-    if (!addr) return '';
-    const cityMatch = addr.match(/Karachi|Lahore|Islamabad|Rawalpindi|Faisalabad|Multan|Peshawar|Quetta|Sialkot|Gujranwala/i);
-    return cityMatch ? cityMatch[0] : addr.split(',')[0].trim();
-  }, [location]);
-
   const handlePickupChange = (date, time) => {
     setPickup({ date, time });
     if (combine(date, time) >= combine(dropoff.date, dropoff.time)) {
@@ -139,129 +132,137 @@ export default function CarRentalPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc]">
-      <section className="relative border-b border-neutral-200 bg-white">
-        <div className="relative mx-auto max-w-[1280px] px-4 py-5 sm:px-6">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="relative z-20 rounded-2xl border border-neutral-200 bg-white p-3 shadow-[0_16px_40px_rgba(15,23,42,0.10)]"
-          >
-            <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-[1.5fr_1fr_1fr_1fr_auto]">
-              <button
-                type="button"
-                onClick={() => openLocation(false)}
-                className={`flex flex-col items-start gap-0.5 rounded-xl border bg-white px-3.5 py-2.5 text-left shadow-sm transition-colors hover:border-amber-400 focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/20 ${
-                  location ? 'border-amber-300' : 'border-neutral-300'
-                }`}
+    <div className="w-full min-h-screen bg-white overflow-x-hidden">
+      <div className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-6 lg:px-8">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+        >
+          <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <button
+              type="button"
+              onClick={() => openLocation(false)}
+              className={`flex min-h-[52px] w-full flex-col items-start justify-center gap-0.5 rounded-lg border bg-white px-3 py-2 text-left transition-colors hover:border-amber-400 ${
+                location ? 'border-amber-300' : 'border-slate-200'
+              }`}
+            >
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                Pick-up location
+              </span>
+              <span className="flex w-full items-center gap-1.5 text-[13px] font-medium text-slate-800">
+                <MapPin size={14} className="shrink-0 text-amber-500" />
+                <span className="truncate">{location?.address || 'Select pick-up location'}</span>
+                <ChevronDown size={13} className="ml-auto shrink-0 text-slate-400" />
+              </span>
+            </button>
+
+            <div className="flex min-h-[52px] w-full flex-col justify-center gap-0.5 rounded-lg border border-slate-200 bg-white px-3 py-2 transition-colors hover:border-amber-400 focus-within:border-amber-400">
+              <label htmlFor="booking-type" className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                Rental type
+              </label>
+              <select
+                id="booking-type"
+                value={filters.bookingType}
+                onChange={(e) => setFilters({ ...filters, bookingType: e.target.value })}
+                className="w-full cursor-pointer appearance-none bg-transparent text-[13px] font-medium text-slate-800 outline-none"
               >
-                <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">
-                  Enter your city / address
-                </span>
-                <span className="flex w-full items-center gap-1.5 text-[13px] font-medium text-neutral-800">
-                  <MapPin size={14} className="shrink-0 text-amber-500" />
-                  <span className="truncate">{location?.address || 'Select pick-up location'}</span>
-                  <ChevronDown size={13} className="ml-auto shrink-0 text-neutral-400" />
-                </span>
-              </button>
-
-              <div className="flex flex-col gap-0.5 rounded-xl border border-neutral-300 bg-white px-3.5 py-2.5 shadow-sm transition-colors hover:border-amber-400 focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/20">
-                <label htmlFor="booking-type" className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">
-                  Booking type
-                </label>
-                <select
-                  id="booking-type"
-                  value={filters.bookingType}
-                  onChange={(e) => setFilters({ ...filters, bookingType: e.target.value })}
-                  className="w-full cursor-pointer appearance-none bg-transparent text-[13px] font-medium text-neutral-800 outline-none"
-                >
-                  {BOOKING_TYPES.map((type) => (
-                    <option key={type} value={type}>{type}</option>
-                  ))}
-                </select>
-              </div>
-
-              <DateTimePicker
-                label="Pick-up date & time"
-                value={pickup.date}
-                time={pickup.time}
-                minDate={today}
-                onChange={handlePickupChange}
-              />
-
-              <DateTimePicker
-                label="Drop-off date & time"
-                value={dropoff.date}
-                time={dropoff.time}
-                minDate={pickup.date}
-                align="right"
-                onChange={(date, time) => setDropoff({ date, time })}
-              />
-
-              <button
-                type="button"
-                onClick={scrollToResults}
-                className="flex min-w-[140px] items-center justify-center gap-2 rounded-xl bg-amber-500 px-7 py-3.5 text-[13px] font-semibold text-white shadow-[0_6px_18px_rgba(245,158,11,0.35)] transition-colors hover:bg-amber-600"
-              >
-                <Search size={15} /> Search
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      <section ref={resultsRef} className="mx-auto max-w-[1280px] px-4 pb-16 pt-8 sm:px-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-950">
-          <span>
-            {filteredCars.length} {filteredCars.length === 1 ? 'Vehicle' : 'Vehicles'} Available{locationLabel ? ` in ${locationLabel}` : ''}
-          </span>
-          <button
-            type="button"
-            onClick={() => setMobileFiltersOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-white/70 px-3 py-1.5 text-[12.5px] font-semibold text-amber-900 transition-colors hover:bg-white lg:hidden"
-          >
-            <SlidersHorizontal size={14} /> Filters
-          </button>
-        </div>
-
-        <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
-          <RentalFilters
-            filters={filters}
-            onChange={setFilters}
-            counts={COUNTS}
-            onClear={clearFilters}
-            mobileOpen={mobileFiltersOpen}
-            onClose={() => setMobileFiltersOpen(false)}
-          />
-
-          <div>
-            {filteredCars.length > 0 ? (
-              <div className="grid gap-6 sm:grid-cols-2 sm:gap-8 xl:grid-cols-3">
-                {filteredCars.map((car) => (
-                  <RentalVehicleCard key={car.id} car={car} onBook={handleBook} />
+                {BOOKING_TYPES.map((type) => (
+                  <option key={type} value={type}>{type}</option>
                 ))}
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-200 bg-white px-6 py-16 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
-                  <CarFront size={26} />
-                </div>
-                <h3 className="mt-4 text-[15px] font-semibold text-neutral-900">No vehicles match your filters</h3>
-                <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-neutral-500">
-                  Try widening your price range, clearing a few filters, or searching a different model.
-                </p>
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="mt-5 flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-[12.5px] font-semibold text-white shadow-[0_4px_14px_rgba(245,158,11,0.3)] transition-colors hover:bg-amber-600"
-                >
-                  <RotateCcw size={14} /> Reset Filters
-                </button>
-              </div>
-            )}
+              </select>
+            </div>
+
+            <DateTimePicker
+              label="Pick-up date & time"
+              value={pickup.date}
+              time={pickup.time}
+              minDate={today}
+              onChange={handlePickupChange}
+            />
+
+            <DateTimePicker
+              label="Drop-off date & time"
+              value={dropoff.date}
+              time={dropoff.time}
+              minDate={pickup.date}
+              align="right"
+              onChange={(date, time) => setDropoff({ date, time })}
+            />
+
+            <button
+              type="button"
+              onClick={scrollToResults}
+              className="flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-amber-500 px-6 text-[13px] font-semibold text-white transition-colors hover:bg-amber-600"
+            >
+              <Search size={15} /> Search
+            </button>
           </div>
-        </div>
-      </section>
+        </motion.div>
+
+        <section ref={resultsRef} className="mt-8 w-full">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold text-slate-900">Available Vehicles</h2>
+              <p className="mt-0.5 text-sm text-slate-500">
+                {filteredCars.length} {filteredCars.length === 1 ? 'vehicle' : 'vehicles'} available for rent
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(true)}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 lg:hidden"
+            >
+              <SlidersHorizontal size={14} /> Filters
+            </button>
+          </div>
+
+          <div className="flex w-full flex-col items-start gap-6 lg:flex-row lg:gap-8">
+            <div className="w-full shrink-0 lg:w-72 xl:w-80">
+              <RentalFilters
+                filters={filters}
+                onChange={setFilters}
+                counts={COUNTS}
+                onClear={clearFilters}
+                mobileOpen={mobileFiltersOpen}
+                onClose={() => setMobileFiltersOpen(false)}
+              />
+            </div>
+
+            <div className="w-full flex-1">
+              {filteredCars.length > 0 ? (
+                <>
+                  <div className="grid w-full grid-cols-1 gap-6 md:grid-cols-2">
+                    {filteredCars.map((car) => (
+                      <RentalVehicleCard key={car.id} car={car} onBook={handleBook} />
+                    ))}
+                  </div>
+             
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white px-6 py-16 text-center">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                    <CarFront size={26} />
+                  </div>
+                  <h3 className="mt-4 text-[15px] font-semibold text-slate-900">No vehicles match your filters</h3>
+                  <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-slate-500">
+                    Try widening your price range, clearing a few filters, or searching a different model.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="mt-5 flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-amber-600"
+                  >
+                    <RotateCcw size={14} /> Reset Filters
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <div className="h-8 sm:h-12" aria-hidden="true" />
+      </div>
 
       {locationOpen && (
         <LocationPickerModal

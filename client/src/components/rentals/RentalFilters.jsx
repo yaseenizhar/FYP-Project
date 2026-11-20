@@ -2,7 +2,7 @@ import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { MAKES, PRICE_MAX, PRICE_MIN, TRANSMISSIONS, VEHICLE_TYPES } from './rentalData';
 
 const checkboxClass =
-  'h-4 w-4 rounded border-neutral-300 text-amber-500 accent-amber-500 focus:ring-amber-400';
+  'h-4 w-4 rounded border-slate-300 text-amber-500 accent-amber-500 focus:ring-amber-400';
 
 function toggleValue(list, value) {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
@@ -14,22 +14,22 @@ function FilterContent({ filters, onChange, counts, onClear }) {
   return (
     <div className="space-y-5">
       <div>
-        <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-neutral-400">
+        <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
           Search by model / name
         </label>
-        <div className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2 focus-within:border-amber-400">
-          <Search size={14} className="shrink-0 text-neutral-400" />
+        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 focus-within:border-amber-400">
+          <Search size={14} className="shrink-0 text-slate-400" />
           <input
             value={filters.search}
             onChange={(e) => set({ search: e.target.value })}
             placeholder="Corolla, Civic, Yaris..."
-            className="w-full bg-transparent text-[13px] text-neutral-800 outline-none placeholder:text-neutral-400"
+            className="w-full bg-transparent text-[13px] text-slate-800 outline-none placeholder:text-slate-400"
           />
           {filters.search && (
             <button
               type="button"
               onClick={() => set({ search: '' })}
-              className="text-neutral-400 hover:text-neutral-700"
+              className="text-slate-400 hover:text-slate-700"
               aria-label="Clear search"
             >
               <X size={13} />
@@ -73,12 +73,12 @@ function FilterContent({ filters, onChange, counts, onClear }) {
       </FilterGroup>
 
       <div className="space-y-3">
-        <span className="block text-[11px] font-semibold uppercase tracking-wide text-neutral-400">
+        <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
           Price range / day
         </span>
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1">
-            <span className="text-[10px] font-medium text-neutral-500">Min (PKR)</span>
+            <span className="text-[10px] font-medium text-slate-500">Min (PKR)</span>
             <input
               type="number"
               min={PRICE_MIN}
@@ -90,12 +90,12 @@ function FilterContent({ filters, onChange, counts, onClear }) {
                 if (!Number.isFinite(v)) return;
                 set({ priceMin: Math.max(PRICE_MIN, Math.min(v, filters.priceMax - 500)) });
               }}
-              className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-[12.5px] font-medium text-neutral-800 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/30"
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[12.5px] font-medium text-slate-800 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/30"
               aria-label="Minimum price"
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[10px] font-medium text-neutral-500">Max (PKR)</span>
+            <span className="text-[10px] font-medium text-slate-500">Max (PKR)</span>
             <input
               type="number"
               min={filters.priceMin + 500}
@@ -107,7 +107,7 @@ function FilterContent({ filters, onChange, counts, onClear }) {
                 if (!Number.isFinite(v)) return;
                 set({ priceMax: Math.min(PRICE_MAX, Math.max(v, filters.priceMin + 500)) });
               }}
-              className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-[12.5px] font-medium text-neutral-800 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/30"
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[12.5px] font-medium text-slate-800 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/30"
               aria-label="Maximum price"
             />
           </label>
@@ -140,13 +140,15 @@ function FilterContent({ filters, onChange, counts, onClear }) {
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={onClear}
-        className="mt-4 w-full rounded-xl border border-neutral-200 bg-white py-2.5 text-[12.5px] font-semibold text-neutral-700 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"
-      >
-        Clear All Filters
-      </button>
+      <div className="border-t border-slate-100 pt-4">
+        <button
+          type="button"
+          onClick={onClear}
+          className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[12.5px] font-semibold text-slate-700 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"
+        >
+          Clear All Filters
+        </button>
+      </div>
     </div>
   );
 }
@@ -154,7 +156,7 @@ function FilterContent({ filters, onChange, counts, onClear }) {
 function FilterGroup({ title, children }) {
   return (
     <div>
-      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-400">{title}</div>
+      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{title}</div>
       <div className="space-y-1.5">{children}</div>
     </div>
   );
@@ -162,13 +164,13 @@ function FilterGroup({ title, children }) {
 
 function CheckRow({ checked, onChange, label, count }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between rounded-lg px-1 py-0.5 text-[12.5px] text-neutral-700 hover:text-neutral-900">
+    <label className="flex cursor-pointer items-center justify-between rounded-md px-1 py-0.5 text-[12.5px] text-slate-700 hover:text-slate-900">
       <span className="flex items-center gap-2">
         <input type="checkbox" checked={checked} onChange={onChange} className={checkboxClass} />
         {label}
       </span>
       {typeof count === 'number' && (
-        <span className="rounded-full bg-neutral-100 px-1.5 text-[10.5px] font-semibold text-neutral-500">{count}</span>
+        <span className="rounded-full bg-slate-100 px-1.5 text-[10.5px] font-semibold text-slate-500">{count}</span>
       )}
     </label>
   );
@@ -177,11 +179,11 @@ function CheckRow({ checked, onChange, label, count }) {
 export default function RentalFilters({ filters, onChange, counts, onClear, mobileOpen, onClose }) {
   return (
     <>
-      <aside className="hidden lg:block">
-        <div className="sticky top-[84px] rounded-2xl border border-neutral-100 bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-          <div className="mb-4 flex items-center gap-2 border-b border-neutral-100 pb-3">
+      <aside className="hidden w-full lg:block">
+        <div className="sticky top-[84px] w-full rounded-xl border border-slate-200 bg-white p-4">
+          <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
             <SlidersHorizontal size={15} className="text-amber-500" />
-            <span className="text-[13px] font-semibold text-neutral-900">Filters</span>
+            <span className="text-[13px] font-semibold text-slate-900">Filters</span>
           </div>
           <FilterContent filters={filters} onChange={onChange} counts={counts} onClear={onClear} />
         </div>
@@ -189,17 +191,17 @@ export default function RentalFilters({ filters, onChange, counts, onClear, mobi
 
       {mobileOpen && (
         <div className="fixed inset-0 z-[80] lg:hidden">
-          <div className="absolute inset-0 bg-neutral-900/50" onClick={onClose} />
-          <div className="absolute inset-y-0 left-0 w-[86%] max-w-[320px] overflow-y-auto bg-white p-4 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between border-b border-neutral-100 pb-3">
+          <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} />
+          <div className="absolute inset-y-0 left-0 w-[90%] max-w-[360px] overflow-y-auto bg-white p-4 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal size={15} className="text-amber-500" />
-                <span className="text-[13px] font-semibold text-neutral-900">Filters</span>
+                <span className="text-[13px] font-semibold text-slate-900">Filters</span>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-100"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100"
                 aria-label="Close filters"
               >
                 <X size={17} />

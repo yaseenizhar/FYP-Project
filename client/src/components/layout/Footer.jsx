@@ -36,9 +36,9 @@ const cols = [
 
 export default function Footer() {
   return (
-    <footer style={{ background: '#0f172a', color: '#94a3b8' }}>
+    <footer className="w-full" style={{ background: '#0f172a', color: '#94a3b8', padding: '20px'}}>
       {/* Main grid */}
-      <div style={{ maxWidth: 1280, margin: '0 auto', padding: '60px 24px 0' }}>
+      <div className="mx-auto w-full max-w-[1200px] px-4 pt-20 pb-12 sm:px-6 lg:px-8">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '40px 32px', marginBottom: 48 }}>
 
           {/* Brand col */}
@@ -86,7 +86,7 @@ export default function Footer() {
         </div>
 
         {/* Divider + bottom bar */}
-        <div style={{ borderTop: '1px solid #1e293b', paddingTop: 24, paddingBottom: 24, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div style={{ borderTop: '1px solid #1e293b', paddingTop: 24, paddingBottom: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <p style={{ fontSize: 12, color: '#475569' }}>
             © {new Date().getFullYear()} AutoMarket Pakistan. All rights reserved.
           </p>

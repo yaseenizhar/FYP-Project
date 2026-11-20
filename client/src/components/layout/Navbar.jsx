@@ -63,6 +63,7 @@ export default function Navbar() {
 
   return (
     <nav
+      className="w-full"
       style={{
         position: 'fixed', top: 0, left: 0, right: 0, zIndex: 40,
         background: '#fff',
@@ -71,7 +72,7 @@ export default function Navbar() {
         transition: 'box-shadow 0.25s',
       }}
     >
-      <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 64 }}>
+      <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
 
         {/* Logo */}
         <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', flexShrink: 0 }}>

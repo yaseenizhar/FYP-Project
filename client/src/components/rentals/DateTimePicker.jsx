@@ -67,15 +67,15 @@ export default function DateTimePicker({ label, value, time, onChange, minDate, 
           if (!open && value) setView(new Date(value.getFullYear(), value.getMonth(), 1));
           setOpen((o) => !o);
         }}
-        className={`flex w-full flex-col items-start gap-0.5 rounded-xl border bg-white px-3.5 py-2.5 text-left shadow-sm transition-colors hover:border-amber-400 focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/20 ${
-          open ? 'border-amber-500 ring-2 ring-amber-500/20' : 'border-neutral-300'
+        className={`flex h-full w-full min-h-[52px] flex-col items-start justify-center gap-0.5 rounded-lg border bg-white px-3 py-2 text-left transition-colors hover:border-amber-400 ${
+          open ? 'border-amber-500 ring-1 ring-amber-500/20' : 'border-slate-200'
         }`}
       >
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">{label}</span>
-        <span className="flex items-center gap-1.5 text-[13px] font-medium text-neutral-800">
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</span>
+        <span className="flex items-center gap-1.5 text-[13px] font-medium text-slate-800">
           <CalendarDays size={13} className="text-amber-500" />
           {displayDate}
-          <span className="text-neutral-300">·</span>
+          <span className="text-slate-300">·</span>
           <Clock size={12} className="text-amber-500" />
           {time || '--:--'}
         </span>
