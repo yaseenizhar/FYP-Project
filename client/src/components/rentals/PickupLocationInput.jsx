@@ -1,20 +1,159 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Loader2, MapPin, X } from 'lucide-react';
 
-const POPULAR_PICKUP_LOCATIONS = [
-  { label: 'Jinnah International Airport', sublabel: 'Karachi, Sindh, Pakistan', address: 'Karachi - Jinnah International Airport, Karachi, Pakistan', lat: 24.9065, lng: 67.1608 },
-  { label: 'Clifton / DHA', sublabel: 'Karachi, Sindh, Pakistan', address: 'Karachi - Clifton / DHA, Karachi, Pakistan', lat: 24.8138, lng: 67.0300 },
-  { label: 'Nazimabad / North Nazimabad', sublabel: 'Karachi, Sindh, Pakistan', address: 'Karachi - Nazimabad / North Nazimabad, Karachi, Pakistan', lat: 24.9372, lng: 67.0423 },
-  { label: 'Allama Iqbal International Airport', sublabel: 'Lahore, Punjab, Pakistan', address: 'Lahore - Allama Iqbal International Airport, Lahore, Pakistan', lat: 31.5216, lng: 74.4036 },
-  { label: 'Gulberg / DHA', sublabel: 'Lahore, Punjab, Pakistan', address: 'Lahore - Gulberg / DHA, Lahore, Pakistan', lat: 31.5204, lng: 74.3587 },
-  { label: 'F-7 / Blue Area', sublabel: 'Islamabad, Capital Territory, Pakistan', address: 'Islamabad - F-7 / Blue Area, Islamabad, Pakistan', lat: 33.7215, lng: 73.0583 },
-  { label: 'Saddar', sublabel: 'Rawalpindi, Punjab, Pakistan', address: 'Rawalpindi - Saddar, Rawalpindi, Pakistan', lat: 33.5973, lng: 73.0479 },
+const mk = (label, sublabel, lat, lng, address, keywords = '') => ({
+  id: `local-${label}-${sublabel}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+  label,
+  sublabel,
+  address: address || `${label}, ${sublabel}`,
+  lat,
+  lng,
+  isPakistan: true,
+  local: true,
+  keywords,
+});
+
+const karachiAreas = [
+  mk('Buffer Zone (Sector 15-A / 15-B)', 'Karachi, Sindh, Pakistan', 24.9567, 67.0642, 'Buffer Zone, North Nazimabad, Karachi, Pakistan', 'bufferzone sector 15a 15b'),
+  ...'ABCDEFGHIJKLMNOPQRST'.split('').map((b, i) => mk(`North Nazimabad Block ${b}`, 'Karachi, Sindh, Pakistan', 24.9372 + i * 0.002, 67.0423 + i * 0.0015, `North Nazimabad Block ${b}, Karachi, Pakistan`, 'north nazimabad')),
+  ...[1,2,3,4,5,6,7].map((n) => mk(`Nazimabad No. ${n}`, 'Karachi, Sindh, Pakistan', 24.915 + n * 0.004, 67.032 + n * 0.002, `Nazimabad No. ${n}, Karachi, Pakistan`, 'nazimabad')),
+  mk('Gulshan-e-Iqbal', 'Karachi, Sindh, Pakistan', 24.9207, 67.0981, 'Gulshan-e-Iqbal, Karachi, Pakistan', 'gulshan iqbal'),
+  mk('Gulistan-e-Johar', 'Karachi, Sindh, Pakistan', 24.9269, 67.1344, 'Gulistan-e-Johar, Karachi, Pakistan', 'johar'),
+  ...[1,2,3,4,5,6,7,8,9].map((n) => mk(`Clifton Block ${n}`, 'Karachi, Sindh, Pakistan', 24.8138 + n * 0.003, 67.015 + n * 0.003, `Clifton Block ${n}, Karachi, Pakistan`, 'clifton')),
+  ...[1,2,3,4,5,6,7,8].map((n) => mk(`DHA Phase ${n}`, 'Karachi, Sindh, Pakistan', 24.804 + n * 0.008, 67.047 + n * 0.006, `DHA Phase ${n}, Karachi, Pakistan`, 'dha defence')),
+  mk('PECHS', 'Karachi, Sindh, Pakistan', 24.8700, 67.0600, 'PECHS, Karachi, Pakistan', 'pechs society jamshed town'),
+  mk('Tariq Road', 'Karachi, Sindh, Pakistan', 24.8769, 67.0648, 'Tariq Road, PECHS, Karachi, Pakistan', 'tariq road shopping'),
+  mk('Bahadurabad', 'Karachi, Sindh, Pakistan', 24.8825, 67.0694, 'Bahadurabad, Karachi, Pakistan', 'bahadurabad'),
+  mk('Saddar', 'Karachi, Sindh, Pakistan', 24.8607, 67.0011, 'Saddar, Karachi, Pakistan', 'saddar downtown'),
+  mk('Shahrah-e-Faisal', 'Karachi, Sindh, Pakistan', 24.8820, 67.1170, 'Shahrah-e-Faisal, Karachi, Pakistan', 'shahrah faisal shahra e'),
+  mk('Jinnah International Airport', 'Karachi, Sindh, Pakistan', 24.9065, 67.1608, 'Jinnah International Airport, Karachi, Pakistan', 'airport khi karachi'),
+  mk('Malir', 'Karachi, Sindh, Pakistan', 24.8937, 67.1981, 'Malir, Karachi, Pakistan', 'malir'),
+  mk('Korangi', 'Karachi, Sindh, Pakistan', 24.8387, 67.1210, 'Korangi, Karachi, Pakistan', 'korangi'),
+  mk('Federal B Area (FB Area)', 'Karachi, Sindh, Pakistan', 24.9314, 67.0644, 'Federal B Area, Karachi, Pakistan', 'fb area federal b area'),
+  mk('Scheme 33', 'Karachi, Sindh, Pakistan', 24.9699, 67.1385, 'Scheme 33, Karachi, Pakistan', 'scheme 33'),
+  mk('Bahria Town Karachi', 'Karachi, Sindh, Pakistan', 25.0025, 67.3100, 'Bahria Town, Karachi, Pakistan', 'bahria town karachi'),
 ];
 
-const PAKISTAN_HINTS = ['pakistan', 'karachi', 'lahore', 'islamabad', 'rawalpindi', 'faisalabad', 'multan', 'peshawar', 'quetta', 'sialkot', 'gujranwala', 'hyderabad', 'sukkur', 'bahawalpur', 'sargodha', 'mardan', 'abbottabad', 'sindh', 'punjab', 'kpk', 'balochistan', 'kashmir', 'gilgit'];
+const lahoreAreas = [
+  ...[1,2,3,4,5,6,7,8].map((n) => mk(`DHA Phase ${n}`, 'Lahore, Punjab, Pakistan', 31.4697 + n * 0.01, 74.37 + n * 0.012, `DHA Phase ${n}, Lahore, Pakistan`, 'dha defence lahore')),
+  mk('Gulberg', 'Lahore, Punjab, Pakistan', 31.5204, 74.3587, 'Gulberg, Lahore, Pakistan', 'gulberg lahore'),
+  mk('Johar Town', 'Lahore, Punjab, Pakistan', 31.4697, 74.2728, 'Johar Town, Lahore, Pakistan', 'johar town'),
+  mk('Model Town', 'Lahore, Punjab, Pakistan', 31.4833, 74.3256, 'Model Town, Lahore, Pakistan', 'model town'),
+  mk('Bahria Town Lahore', 'Lahore, Punjab, Pakistan', 31.3672, 74.1847, 'Bahria Town, Lahore, Pakistan', 'bahria town lahore'),
+  mk('Mall Road', 'Lahore, Punjab, Pakistan', 31.5580, 74.3507, 'Mall Road, Lahore, Pakistan', 'mall road'),
+  mk('Allama Iqbal International Airport', 'Lahore, Punjab, Pakistan', 31.5216, 74.4036, 'Allama Iqbal International Airport, Lahore, Pakistan', 'airport lahore lhr'),
+  mk('Wapda Town', 'Lahore, Punjab, Pakistan', 31.4310, 74.2660, 'Wapda Town, Lahore, Pakistan', 'wapda town'),
+  mk('Lahore Cantt', 'Lahore, Punjab, Pakistan', 31.5200, 74.3890, 'Lahore Cantt, Lahore, Pakistan', 'cantt cantonment lahore'),
+];
+
+const islamabadRawalpindiAreas = [
+  mk('F-6', 'Islamabad, Capital Territory, Pakistan', 33.7273, 73.0753, 'F-6, Islamabad, Pakistan', 'f6 sector'),
+  mk('F-7', 'Islamabad, Capital Territory, Pakistan', 33.7215, 73.0583, 'F-7, Islamabad, Pakistan', 'f7 sector jinnah super'),
+  mk('F-8', 'Islamabad, Capital Territory, Pakistan', 33.7119, 73.0393, 'F-8, Islamabad, Pakistan', 'f8 sector'),
+  mk('F-10', 'Islamabad, Capital Territory, Pakistan', 33.6917, 73.0134, 'F-10, Islamabad, Pakistan', 'f10 sector'),
+  mk('F-11', 'Islamabad, Capital Territory, Pakistan', 33.6840, 72.9887, 'F-11, Islamabad, Pakistan', 'f11 sector'),
+  mk('G-6', 'Islamabad, Capital Territory, Pakistan', 33.7130, 73.0830, 'G-6, Islamabad, Pakistan', 'g6 sector'),
+  mk('G-8', 'Islamabad, Capital Territory, Pakistan', 33.6973, 73.0518, 'G-8, Islamabad, Pakistan', 'g8 sector'),
+  mk('G-9', 'Islamabad, Capital Territory, Pakistan', 33.6887, 73.0348, 'G-9, Islamabad, Pakistan', 'g9 sector karachi company'),
+  mk('G-10', 'Islamabad, Capital Territory, Pakistan', 33.6761, 73.0156, 'G-10, Islamabad, Pakistan', 'g10 sector'),
+  mk('G-11', 'Islamabad, Capital Territory, Pakistan', 33.6690, 72.9974, 'G-11, Islamabad, Pakistan', 'g11 sector'),
+  mk('Blue Area', 'Islamabad, Capital Territory, Pakistan', 33.7182, 73.0714, 'Blue Area, Islamabad, Pakistan', 'blue area business'),
+  mk('E-7', 'Islamabad, Capital Territory, Pakistan', 33.7290, 73.0490, 'E-7, Islamabad, Pakistan', 'e7 sector'),
+  mk('I-8', 'Islamabad, Capital Territory, Pakistan', 33.6678, 73.0763, 'I-8, Islamabad, Pakistan', 'i8 sector'),
+  ...[1,2,3,4,5,6,7,8].map((n) => mk(`Bahria Town Phase ${n}`, 'Rawalpindi, Punjab, Pakistan', 33.524 + n * 0.008, 73.11 + n * 0.006, `Bahria Town Phase ${n}, Rawalpindi, Pakistan`, 'bahria town rawalpindi islamabad')),
+  mk('Saddar Rawalpindi', 'Rawalpindi, Punjab, Pakistan', 33.5973, 73.0479, 'Saddar, Rawalpindi, Pakistan', 'saddar rawalpindi pindi'),
+  mk('Saddar Rawalpindi', 'Rawalpindi, Punjab, Pakistan', 33.5973, 73.0479, 'Saddar, Rawalpindi, Pakistan', 'saddar rawalpindi pindi'),
+  mk('Chaklala', 'Rawalpindi, Punjab, Pakistan', 33.6075, 73.0989, 'Chaklala, Rawalpindi, Pakistan', 'chaklala'),
+  mk('Chaklala / Islamabad International Airport', 'Islamabad / Rawalpindi, Pakistan', 33.5490, 72.8258, 'Islamabad International Airport, Islamabad, Pakistan', 'chaklala airport isb islamabad rawalpindi'),
+  mk('Islamabad International Airport', 'Islamabad, Capital Territory, Pakistan', 33.5490, 72.8258, 'Islamabad International Airport, Islamabad, Pakistan', 'airport isb islamabad'),
+];
+
+const otherCityAreas = [
+  mk('Faisalabad', 'Faisalabad, Punjab, Pakistan', 31.4504, 73.1350, 'Faisalabad, Punjab, Pakistan', 'faisalabad lyallpur'),
+  mk('D Ground Faisalabad', 'Faisalabad, Punjab, Pakistan', 31.4097, 73.1083, 'D Ground, Faisalabad, Pakistan', 'd ground'),
+  mk('Multan', 'Multan, Punjab, Pakistan', 30.1575, 71.5249, 'Multan, Punjab, Pakistan', 'multan'),
+  mk('Bosan Road Multan', 'Multan, Punjab, Pakistan', 30.2230, 71.4910, 'Bosan Road, Multan, Pakistan', 'bosan road'),
+  mk('Peshawar', 'Peshawar, Khyber Pakhtunkhwa, Pakistan', 34.0151, 71.5249, 'Peshawar, Khyber Pakhtunkhwa, Pakistan', 'peshawar'),
+  mk('University Road Peshawar', 'Peshawar, Khyber Pakhtunkhwa, Pakistan', 34.0000, 71.5000, 'University Road, Peshawar, Pakistan', 'university road peshawar'),
+  mk('Sialkot', 'Sialkot, Punjab, Pakistan', 32.4945, 74.5229, 'Sialkot, Punjab, Pakistan', 'sialkot'),
+  mk('Gujranwala', 'Gujranwala, Punjab, Pakistan', 32.1877, 74.1945, 'Gujranwala, Punjab, Pakistan', 'gujranwala'),
+  mk('Hyderabad', 'Hyderabad, Sindh, Pakistan', 25.3960, 68.3578, 'Hyderabad, Sindh, Pakistan', 'hyderabad'),
+  mk('Quetta', 'Quetta, Balochistan, Pakistan', 30.1798, 66.9750, 'Quetta, Balochistan, Pakistan', 'quetta'),
+  mk('Sukkur', 'Sukkur, Sindh, Pakistan', 27.7052, 68.8574, 'Sukkur, Sindh, Pakistan', 'sukkur'),
+  mk('Bahawalpur', 'Bahawalpur, Punjab, Pakistan', 29.3544, 71.6911, 'Bahawalpur, Punjab, Pakistan', 'bahawalpur'),
+];
+
+const POPULAR_PICKUP_LOCATIONS = [
+  mk('Jinnah International Airport', 'Karachi, Sindh, Pakistan', 24.9065, 67.1608, 'Jinnah International Airport, Karachi, Pakistan', 'airport khi'),
+  mk('Clifton / DHA', 'Karachi, Sindh, Pakistan', 24.8138, 67.0300, 'Clifton / DHA, Karachi, Pakistan', 'clifton dha'),
+  mk('Nazimabad / North Nazimabad', 'Karachi, Sindh, Pakistan', 24.9372, 67.0423, 'Nazimabad / North Nazimabad, Karachi, Pakistan', 'nazimabad'),
+  mk('Allama Iqbal International Airport', 'Lahore, Punjab, Pakistan', 31.5216, 74.4036, 'Allama Iqbal International Airport, Lahore, Pakistan', 'airport lahore'),
+  mk('Gulberg / DHA', 'Lahore, Punjab, Pakistan', 31.5204, 74.3587, 'Gulberg / DHA, Lahore, Pakistan', 'gulberg dha lahore'),
+  mk('F-7 / Blue Area', 'Islamabad, Capital Territory, Pakistan', 33.7215, 73.0583, 'F-7 / Blue Area, Islamabad, Pakistan', 'islamabad blue area'),
+  mk('Saddar Rawalpindi', 'Rawalpindi, Punjab, Pakistan', 33.5973, 73.0479, 'Saddar, Rawalpindi, Pakistan', 'saddar pindi'),
+];
+
+const EXPLICIT_LOCAL_ALIASES = [
+  mk('Buffer Zone', 'Karachi, Sindh, Pakistan', 24.9567, 67.0642, 'Buffer Zone, North Nazimabad, Karachi, Pakistan', 'buffer zone sector 15a 15b karachi'),
+  mk('North Nazimabad Block A', 'Karachi, Sindh, Pakistan', 24.9372, 67.0423, 'North Nazimabad Block A, Karachi, Pakistan', 'north nazimabad'),
+  mk('North Nazimabad Block T', 'Karachi, Sindh, Pakistan', 24.9752, 67.0708, 'North Nazimabad Block T, Karachi, Pakistan', 'north nazimabad'),
+  mk('Nazimabad No. 1', 'Karachi, Sindh, Pakistan', 24.9190, 67.0340, 'Nazimabad No. 1, Karachi, Pakistan', 'nazimabad'),
+  mk('Nazimabad No. 7', 'Karachi, Sindh, Pakistan', 24.9430, 67.0460, 'Nazimabad No. 7, Karachi, Pakistan', 'nazimabad'),
+  mk('Clifton Block 1', 'Karachi, Sindh, Pakistan', 24.8168, 67.0180, 'Clifton Block 1, Karachi, Pakistan', 'clifton'),
+  mk('Clifton Block 9', 'Karachi, Sindh, Pakistan', 24.8408, 67.0420, 'Clifton Block 9, Karachi, Pakistan', 'clifton'),
+  mk('DHA Phase 1', 'Karachi, Sindh, Pakistan', 24.8120, 67.0530, 'DHA Phase 1, Karachi, Pakistan', 'dha defence karachi'),
+  mk('DHA Phase 8', 'Karachi, Sindh, Pakistan', 24.8680, 67.0950, 'DHA Phase 8, Karachi, Pakistan', 'dha defence karachi'),
+  mk('Bahria Town Phase 1', 'Rawalpindi, Punjab, Pakistan', 33.5320, 73.1160, 'Bahria Town Phase 1, Rawalpindi, Pakistan', 'bahria town rawalpindi'),
+  mk('Bahria Town Phase 8', 'Rawalpindi, Punjab, Pakistan', 33.5880, 73.1580, 'Bahria Town Phase 8, Rawalpindi, Pakistan', 'bahria town rawalpindi'),
+];
+
+const LOCAL_PAKISTAN_LOCATIONS = dedupeLocations([
+  ...POPULAR_PICKUP_LOCATIONS,
+  ...EXPLICIT_LOCAL_ALIASES,
+  ...karachiAreas,
+  ...lahoreAreas,
+  ...islamabadRawalpindiAreas,
+  ...otherCityAreas,
+]);
 
 function normalizeText(v) {
   return String(v || '').trim().replace(/\s+/g, ' ');
+}
+
+function dedupeLocations(items) {
+  const seen = new Set();
+  return items.filter((item) => {
+    if (!item) return false;
+    const key = `${normalizeText(item.label).toLowerCase()}|${normalizeText(item.address).toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function scoreLocalMatch(item, q) {
+  const label = item.label.toLowerCase();
+  const hay = `${item.label} ${item.sublabel} ${item.address} ${item.keywords || ''}`.toLowerCase();
+  if (!hay.includes(q)) return -1;
+  let score = 0;
+  if (label === q) score += 100;
+  else if (label.startsWith(q)) score += 80;
+  else if (label.includes(q)) score += 55;
+  if (item.sublabel.toLowerCase().startsWith(q)) score += 20;
+  if (item.keywords && item.keywords.toLowerCase().includes(q)) score += 10;
+  if (item.popular) score += 5;
+  return score;
+}
+
+function filterLocalLocations(query, limit = 6) {
+  const q = normalizeText(query).toLowerCase();
+  if (!q) return POPULAR_PICKUP_LOCATIONS.slice(0, limit);
+  return LOCAL_PAKISTAN_LOCATIONS
+    .map((item) => ({ item, score: scoreLocalMatch(item, q) }))
+    .filter((x) => x.score >= 0)
+    .sort((a, b) => b.score - a.score || a.item.label.localeCompare(b.item.label))
+    .slice(0, limit)
+    .map((x) => x.item);
 }
 
 function buildAddress(props = {}, fallback = '') {
@@ -43,7 +182,7 @@ function mapPhotonFeature(feature) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   const name = normalizeText(p.name || p.street || p.locality || p.city || p.district);
   const city = normalizeText(p.city || p.town || p.village || p.county || p.district || p.state);
-  const country = normalizeText(p.country);
+  const country = normalizeText(p.country || 'Pakistan');
   const sublabel = [city && city.toLowerCase() !== name.toLowerCase() ? city : '', p.state, country].filter(Boolean).join(', ');
   const address = buildAddress(p, [name, city, country].filter(Boolean).join(', '));
   return {
@@ -53,41 +192,8 @@ function mapPhotonFeature(feature) {
     address,
     lat,
     lng,
-    isPakistan: /pakistan/i.test(country) || PAKISTAN_HINTS.some((h) => address.toLowerCase().includes(h)),
+    isPakistan: /pakistan/i.test(country),
   };
-}
-
-function mapNominatimResult(item) {
-  const lat = Number(item?.lat);
-  const lng = Number(item?.lon);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  const a = item?.address || {};
-  const name = normalizeText(a.amenity || a.aeroway || a.road || a.neighbourhood || a.suburb || a.city_district || a.city || a.town || a.village || item?.name || (item?.display_name || '').split(',')[0]);
-  const city = normalizeText(a.city || a.town || a.village || a.county || a.state_district);
-  const state = normalizeText(a.state);
-  const country = normalizeText(a.country);
-  const address = normalizeText(item?.display_name) || buildAddress(a, name);
-  const sublabel = [city && city.toLowerCase() !== name.toLowerCase() ? city : '', state, country].filter(Boolean).join(', ');
-  return {
-    id: `nm-${item?.place_id || `${lat}-${lng}`}`,
-    label: name || address.split(',')[0] || 'Selected location',
-    sublabel: sublabel || country || 'Location',
-    address,
-    lat,
-    lng,
-    isPakistan: /pakistan/i.test(country) || PAKISTAN_HINTS.some((h) => address.toLowerCase().includes(h)),
-  };
-}
-
-function dedupeLocations(items) {
-  const seen = new Set();
-  return items.filter((item) => {
-    if (!item) return false;
-    const key = `${item.label.toLowerCase()}|${item.sublabel.toLowerCase()}|${item.lat.toFixed(3)}|${item.lng.toFixed(3)}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
 }
 
 function rankLocations(items, query) {
@@ -99,24 +205,35 @@ function rankLocations(items, query) {
     const as = a.label.toLowerCase().startsWith(q) ? 1 : 0;
     const bs = b.label.toLowerCase().startsWith(q) ? 1 : 0;
     if (as !== bs) return bs - as;
+    const al = a.local ? 1 : 0;
+    const bl = b.local ? 1 : 0;
+    if (al !== bl) return bl - al;
     return 0;
   });
 }
 
 async function fetchPhoton(query, signal) {
-  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=8&lang=en&lat=30.3753&lon=69.3451`;
-  const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query + ' Pakistan')}&limit=6&lang=en&lat=30.3753&lon=69.3451`;
+  const res = await fetch(url, { signal });
   if (!res.ok) throw new Error('Photon failed');
   const data = await res.json();
   return (data?.features || []).map(mapPhotonFeature).filter(Boolean);
 }
 
-async function fetchNominatim(query, signal) {
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(query)}&addressdetails=1&limit=8&accept-language=en`;
-  const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error('Nominatim failed');
-  const data = await res.json();
-  return (Array.isArray(data) ? data : []).map(mapNominatimResult).filter(Boolean);
+async function fetchWithTimeout(query, outerSignal, ms = 2500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('timeout')), ms);
+  const onAbort = () => controller.abort(outerSignal?.reason);
+  if (outerSignal) {
+    if (outerSignal.aborted) controller.abort(outerSignal.reason);
+    else outerSignal.addEventListener('abort', onAbort, { once: true });
+  }
+  try {
+    return await fetchPhoton(query, controller.signal);
+  } finally {
+    clearTimeout(timer);
+    if (outerSignal) outerSignal.removeEventListener('abort', onAbort);
+  }
 }
 
 export default function PickupLocationInput({ value, onChange, onOpenMap }) {
@@ -147,62 +264,46 @@ export default function PickupLocationInput({ value, onChange, onOpenMap }) {
 
   const trimmed = query.trim();
   const showPopular = open && trimmed.length < 2;
+  const localMatches = useMemo(() => (open && trimmed.length >= 1 ? filterLocalLocations(trimmed, 6) : []), [open, trimmed]);
   const searching = open && trimmed.length >= 2;
-
-  const popularFiltered = useMemo(() => {
-    if (!showPopular) return [];
-    const q = trimmed.toLowerCase();
-    if (!q) return POPULAR_PICKUP_LOCATIONS;
-    return POPULAR_PICKUP_LOCATIONS.filter((p) =>
-      `${p.label} ${p.sublabel} ${p.address}`.toLowerCase().includes(q)
-    );
-  }, [showPopular, trimmed]);
 
   useEffect(() => {
     if (!searching) return undefined;
     const controller = new AbortController();
+    const reqId = ++requestRef.current;
     const timer = setTimeout(async () => {
-      const reqId = ++requestRef.current;
       setLoading(true);
       setFetchError(false);
       try {
-        let results = [];
-        try {
-          results = await fetchPhoton(trimmed, controller.signal);
-        } catch (err) {
-          if (err?.name === 'AbortError') throw err;
-          results = [];
-        }
-        if (results.length < 3) {
-          try {
-            const nom = await fetchNominatim(trimmed, controller.signal);
-            results = [...results, ...nom];
-          } catch (err) {
-            if (err?.name === 'AbortError') throw err;
-            if (results.length === 0) throw err;
-          }
-        }
-        if (reqId !== requestRef.current) return;
+        const results = await fetchWithTimeout(trimmed, controller.signal, 2500);
+        if (reqId !== requestRef.current || controller.signal.aborted) return;
         setRemoteResults(rankLocations(dedupeLocations(results), trimmed).slice(0, 6));
       } catch (err) {
-        if (err?.name === 'AbortError') return;
+        if (controller.signal.aborted || err?.name === 'AbortError') return;
         if (reqId !== requestRef.current) return;
         setRemoteResults([]);
         setFetchError(true);
       } finally {
         if (reqId === requestRef.current) setLoading(false);
       }
-    }, 300);
+    }, 250);
 
     return () => {
       clearTimeout(timer);
       controller.abort();
+      if (reqId === requestRef.current) setLoading(false);
     };
   }, [trimmed, searching]);
 
-  const suggestions = showPopular ? popularFiltered : (searching ? remoteResults : []);
-  const visibleSuggestions = suggestions.slice(0, 6);
+  const suggestions = useMemo(() => {
+    if (showPopular) return POPULAR_PICKUP_LOCATIONS.slice(0, 7);
+    if (!searching) return [];
+    return rankLocations(dedupeLocations([...localMatches, ...remoteResults]), trimmed).slice(0, 6);
+  }, [showPopular, searching, localMatches, remoteResults, trimmed]);
+
+  const visibleSuggestions = suggestions;
   const safeActiveIndex = visibleSuggestions.length === 0 ? -1 : Math.min(activeIndex, visibleSuggestions.length - 1);
+  const showDropdown = open && (showPopular || trimmed.length >= 1);
 
   const selectSuggestion = (item) => {
     if (!item) return;
@@ -264,8 +365,6 @@ export default function PickupLocationInput({ value, onChange, onOpenMap }) {
     }
   };
 
-  const showDropdown = open && (showPopular || trimmed.length >= 2);
-
   return (
     <div ref={rootRef} className="relative w-full">
       <div
@@ -282,11 +381,13 @@ export default function PickupLocationInput({ value, onChange, onOpenMap }) {
             ref={inputRef}
             value={query}
             onChange={(e) => {
-              setQuery(e.target.value);
+              const next = e.target.value;
+              setQuery(next);
               setOpen(true);
               setActiveIndex(0);
               setRemoteResults([]);
               setFetchError(false);
+              if (next.trim().length < 2) setLoading(false);
               if (value) onChange(null);
             }}
             onFocus={() => {
@@ -294,7 +395,6 @@ export default function PickupLocationInput({ value, onChange, onOpenMap }) {
               setActiveIndex((i) => (i >= 0 ? i : 0));
             }}
             onBlur={() => {
-              // allow click selection to commit first
               setTimeout(() => {
                 if (rootRef.current?.contains(document.activeElement)) return;
                 if (query.trim() && !value?.address) commitManual();
@@ -302,15 +402,15 @@ export default function PickupLocationInput({ value, onChange, onOpenMap }) {
             }}
             onKeyDown={handleKeyDown}
             placeholder="Select pick-up location"
-            className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-slate-800 outline-none placeholder:text-slate-500"
+            className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] font-medium text-slate-800 shadow-none outline-none ring-0 placeholder:text-slate-500 focus:border-0 focus:outline-none focus:ring-0"
             aria-label="Pick-up location"
             aria-expanded={showDropdown}
             aria-autocomplete="list"
             autoComplete="off"
             role="combobox"
           />
-          {loading && <Loader2 size={14} className="shrink-0 animate-spin text-amber-500" />}
-          {query && !loading && (
+          {loading && visibleSuggestions.length === 0 && <Loader2 size={14} className="shrink-0 animate-spin text-amber-500" />}
+          {query && !(loading && visibleSuggestions.length === 0) && (
             <button
               type="button"
               onMouseDown={clearValue}
@@ -355,9 +455,9 @@ export default function PickupLocationInput({ value, onChange, onOpenMap }) {
               </div>
             )}
 
-            {!loading && trimmed.length >= 2 && visibleSuggestions.length === 0 && (
+            {!loading && trimmed.length >= 1 && visibleSuggestions.length === 0 && (
               <div className="px-3 py-3 text-[13px] text-slate-500">
-                {fetchError ? 'Could not load suggestions. Try again.' : 'No matching locations found.'}
+                {fetchError ? 'No exact local match found. Try a nearby area or landmark.' : 'No matching locations found.'}
               </div>
             )}
 
@@ -385,7 +485,12 @@ export default function PickupLocationInput({ value, onChange, onOpenMap }) {
             ))}
           </div>
 
-          {trimmed.length >= 2 && !loading && visibleSuggestions.length > 0 && (
+          {trimmed.length >= 2 && loading && visibleSuggestions.length > 0 && (
+            <div className="border-t border-slate-100 px-3 py-2 text-[10px] text-slate-400">
+              Showing local matches. Checking map results...
+            </div>
+          )}
+          {trimmed.length >= 2 && !loading && visibleSuggestions.some((s) => !s.local) && (
             <div className="border-t border-slate-100 px-3 py-2 text-[10px] text-slate-400">
               Suggestions powered by OpenStreetMap data
             </div>
@@ -395,3 +500,4 @@ export default function PickupLocationInput({ value, onChange, onOpenMap }) {
     </div>
   );
 }
+
