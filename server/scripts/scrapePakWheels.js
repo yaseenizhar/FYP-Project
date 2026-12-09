@@ -1,4 +1,4 @@
-const path = require('path');
+﻿const path = require('path');
 const crypto = require('crypto');
 const axios = require('axios');
 const cheerio = require('cheerio');
@@ -9,6 +9,8 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const connectDB = require('../config/db');
 const Vehicle = require('../models/Vehicle');
 const User = require('../models/User');
+
+const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_URI;
 
 const BASE_URL = 'https://www.pakwheels.com';
 const DEFAULT_MAX_LISTINGS = 500;
@@ -414,7 +416,7 @@ async function getSystemSeller() {
 async function saveListing(listing, sellerId) {
   const { sourceId, ...data } = listing;
 
-  return Vehicle.updateOne(
+  const result = await Vehicle.updateOne(
     { sourceId },
     {
       $set: {
@@ -434,12 +436,20 @@ async function saveListing(listing, sellerId) {
       setDefaultsOnInsert: true,
     }
   );
+
+  return {
+    inserted: result.upsertedCount || (result.upsertedId ? 1 : 0),
+    updated: result.modifiedCount || 0,
+    matched: result.matchedCount || 0,
+  };
 }
 
 async function scrapeBrand(brand, sellerId) {
   let nextUrl = brand.url;
   let pageNumber = 0;
   let saved = 0;
+  let inserted = 0;
+  let updated = 0;
   let skipped = 0;
   const seenIds = new Set();
 
@@ -468,7 +478,9 @@ async function scrapeBrand(brand, sellerId) {
       }
 
       try {
-        await saveListing(listing, sellerId);
+        const r = await saveListing(listing, sellerId);
+        inserted += r.inserted;
+        updated += r.updated;
         saved += 1;
       } catch (error) {
         skipped += 1;
@@ -477,7 +489,7 @@ async function scrapeBrand(brand, sellerId) {
     }
 
     console.log(
-      `[scraper][${brand.make}] Page ${pageNumber}: ${page.listings.length} parsed, ${saved} saved, ${skipped} skipped`
+      `[scraper][${brand.make}] Page ${pageNumber}: ${page.listings.length} parsed, ${saved} processed (${inserted} inserted, ${updated} updated), ${skipped} skipped`
     );
 
     nextUrl = saved < maxListings ? page.nextUrl : null;
@@ -487,7 +499,7 @@ async function scrapeBrand(brand, sellerId) {
     }
   }
 
-  return { brand: brand.make, saved, skipped, pages: pageNumber, seen: seenIds.size };
+  return { brand: brand.make, saved, inserted, updated, skipped, pages: pageNumber, seen: seenIds.size };
 }
 
 async function scrapeBrands(brands, sellerId) {
@@ -504,7 +516,7 @@ async function scrapeBrands(brands, sellerId) {
         `[scraper][${brand.make}] Finished: ${result.saved} saved, ${result.skipped} skipped, ${result.pages} pages`
       );
     } catch (error) {
-      results.push({ brand: brand.make, saved: 0, skipped: 0, pages: 0, seen: 0, error: error.message });
+      results.push({ brand: brand.make, saved: 0, inserted: 0, updated: 0, skipped: 0, pages: 0, seen: 0, error: error.message });
       console.error(`[scraper][${brand.make}] Failed: ${error.message}`);
     }
 
@@ -532,19 +544,32 @@ async function main() {
     const seller = dryRun ? null : await getSystemSeller();
     const results = await scrapeBrands(brands, seller ? seller._id : null);
     const saved = results.reduce((total, result) => total + result.saved, 0);
+    const inserted = results.reduce((total, result) => total + (result.inserted || 0), 0);
+    const updated = results.reduce((total, result) => total + (result.updated || 0), 0);
     const skipped = results.reduce((total, result) => total + result.skipped, 0);
     const duration = Math.round((Date.now() - startedAt) / 1000);
 
     console.log(
-      `[scraper] Done. Brands: ${results.length}, saved: ${saved}, skipped: ${skipped}, duration: ${duration}s`
+      `[scraper] Done. Brands: ${results.length}, processed: ${saved} (inserted: ${inserted}, updated: ${updated}), skipped: ${skipped}, duration: ${duration}s`
     );
 
     for (const result of results) {
       console.log(
-        `[scraper] ${result.brand}: ${result.saved} saved, ${result.skipped} skipped, ${result.pages} pages${
+        `[scraper] ${result.brand}: ${result.inserted || 0} inserted, ${result.updated || 0} updated, ${result.skipped} skipped, ${result.pages} pages${
           result.error ? `, error: ${result.error}` : ''
         }`
       );
+    }
+
+    if (!dryRun) {
+      const byBrand = await Vehicle.aggregate([
+        { $match: { source: 'pakwheels', status: 'active' } },
+        { $group: { _id: '$make', count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ]);
+      console.log('[scraper] MongoDB Atlas totals (source=pakwheels, status=active):');
+      for (const row of byBrand) console.log(`  - ${row._id}: ${row.count}`);
+      console.log(`  - TOTAL: ${byBrand.reduce((n, r) => n + r.count, 0)}`);
     }
 
     if (results.some((result) => result.error)) {
@@ -564,3 +589,6 @@ main().catch(async (error) => {
   }
   process.exitCode = 1;
 });
+
+
+
