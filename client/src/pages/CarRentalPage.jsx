@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CarFront, ChevronDown, MapPin, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { CarFront, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import LocationPickerModal from '../components/rentals/LocationPickerModal';
+import PickupLocationInput from '../components/rentals/PickupLocationInput';
 import DateTimePicker from '../components/rentals/DateTimePicker';
 import RentalFilters from '../components/rentals/RentalFilters';
 import RentalVehicleCard from '../components/rentals/RentalVehicleCard';
@@ -95,8 +96,19 @@ export default function CarRentalPage() {
     setLocationOpen(true);
   };
 
+  const handleLocationChange = (selected) => {
+    setLocation(selected);
+    if (selected) {
+      setLocationWarning(false);
+      if (pendingBooking) {
+        setBooking({ ...pendingBooking });
+        setPendingBooking(null);
+      }
+    }
+  };
+
   const handleBook = (car, mode) => {
-    if (!location) {
+    if (!location?.address) {
       setPendingBooking({ car, mode });
       openLocation(true);
       return;
@@ -140,22 +152,18 @@ export default function CarRentalPage() {
           className="w-full rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
         >
           <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <button
-              type="button"
-              onClick={() => openLocation(false)}
-              className={`flex min-h-[52px] w-full flex-col items-start justify-center gap-0.5 rounded-lg border bg-white px-3 py-2 text-left transition-colors hover:border-amber-400 ${
-                location ? 'border-amber-300' : 'border-slate-200'
-              }`}
-            >
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                Pick-up location
-              </span>
-              <span className="flex w-full items-center gap-1.5 text-[13px] font-medium text-slate-800">
-                <MapPin size={14} className="shrink-0 text-amber-500" />
-                <span className="truncate">{location?.address || 'Select pick-up location'}</span>
-                <ChevronDown size={13} className="ml-auto shrink-0 text-slate-400" />
-              </span>
-            </button>
+            <div className="min-w-0">
+              <PickupLocationInput
+                value={location}
+                onChange={handleLocationChange}
+                onOpenMap={() => openLocation(false)}
+              />
+              {locationWarning && !location?.address && (
+                <p className="mt-1.5 text-[11px] font-medium text-amber-700">
+                  Please select a pick-up location to continue.
+                </p>
+              )}
+            </div>
 
             <div className="flex min-h-[52px] w-full flex-col justify-center gap-0.5 rounded-lg border border-slate-200 bg-white px-3 py-2 transition-colors hover:border-amber-400 focus-within:border-amber-400">
               <label htmlFor="booking-type" className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
