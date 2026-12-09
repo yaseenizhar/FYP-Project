@@ -13,7 +13,8 @@ const User = require('../models/User');
 const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_URI;
 
 const BASE_URL = 'https://www.pakwheels.com';
-const DEFAULT_MAX_LISTINGS = 500;
+const DEFAULT_MAX_LISTINGS = 500; // safety cap on pages/listings scanned per brand
+const DEFAULT_TARGET_NEW = 30; // stop when this many NEW vehicles were inserted for a brand
 const REQUEST_TIMEOUT_MS = 30000;
 const MAX_RETRIES = 3;
 const DEFAULT_PAGE_DELAY_MS = 1500;
@@ -25,8 +26,8 @@ const REQUEST_HEADERS = {
   Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
 };
 
+// Toyota intentionally excluded by default per project request.
 const BRANDS = [
-  { make: 'Toyota', slug: 'toyota', brandId: 33 },
   { make: 'Honda', slug: 'honda', brandId: 14 },
   { make: 'Suzuki', slug: 'suzuki', brandId: 32 },
   { make: 'Kia', slug: 'kia', brandId: 19 },
@@ -36,6 +37,8 @@ const BRANDS = [
   { make: 'BMW', slug: 'bmw', brandId: 8 },
   { make: 'Mercedes-Benz', slug: 'mercedes-benz', brandId: 23 },
   { make: 'Audi', slug: 'audi', brandId: 41 },
+  { make: 'Chevrolet', slug: 'chevrolet', brandId: 10 },
+  { make: 'Ford', slug: 'ford', brandId: 44 },
 ].map((brand) => ({
   ...brand,
   url: `${BASE_URL}/used-cars/${brand.slug}/${brand.brandId}`,
@@ -51,7 +54,9 @@ const MAKE_ALIASES = new Map(
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
+const showHelp = args.includes('--help') || args.includes('-h');
 const maxListings = getPositiveInteger(getArg('max', process.env.SCRAPER_MAX_LISTINGS), DEFAULT_MAX_LISTINGS);
+const targetNew = getPositiveInteger(getArg('new', process.env.SCRAPER_TARGET_NEW || getArg('target-new', '')), DEFAULT_TARGET_NEW);
 const pageDelayMs = getPositiveInteger(getArg('delay', process.env.SCRAPER_PAGE_DELAY_MS), DEFAULT_PAGE_DELAY_MS);
 const brandSelection = getArg('brands', 'all');
 
@@ -59,6 +64,12 @@ function getArg(name, fallback) {
   const prefix = `--${name}=`;
   const match = args.find((arg) => arg.startsWith(prefix));
   return match ? match.slice(prefix.length) : fallback;
+}
+
+function printHelp() {
+  console.log('Usage: node scripts/scrapePakWheels.js [--brands=honda,suzuki,...|all] [--new=30] [--max=500] [--delay=1500] [--dry-run]');
+  console.log('Default brands (Toyota excluded): ' + BRANDS.map((b) => b.slug).join(', '));
+  console.log('Env: MONGO_URI or MONGODB_URI, SCRAPER_TARGET_NEW, SCRAPER_MAX_LISTINGS, SCRAPER_PAGE_DELAY_MS');
 }
 
 function getPositiveInteger(value, fallback) {
@@ -413,21 +424,40 @@ async function getSystemSeller() {
   return seller;
 }
 
+async function findExistingListing(listing) {
+  const or = [];
+  if (listing.sourceId) or.push({ sourceId: listing.sourceId });
+  if (listing.sourceUrl) or.push({ sourceUrl: listing.sourceUrl });
+  if (listing.title && listing.year && listing.price && listing.make) {
+    or.push({
+      make: listing.make,
+      title: listing.title,
+      year: listing.year,
+      price: listing.price,
+    });
+  }
+  if (!or.length) return null;
+  return Vehicle.findOne({ $or: or }).select('_id sourceId').lean();
+}
+
 async function saveListing(listing, sellerId) {
   const { sourceId, ...data } = listing;
+  const existing = await findExistingListing(listing);
+  if (existing) {
+    return { inserted: 0, updated: 0, matched: 1, skippedExisting: true };
+  }
 
   const result = await Vehicle.updateOne(
     { sourceId },
     {
-      $set: {
+      $setOnInsert: {
         ...data,
         source: 'pakwheels',
         sourceId,
         scrapedAt: new Date(),
         seller: sellerId,
-      },
-      $setOnInsert: {
         views: 0,
+        status: 'active',
       },
     },
     {
@@ -439,8 +469,9 @@ async function saveListing(listing, sellerId) {
 
   return {
     inserted: result.upsertedCount || (result.upsertedId ? 1 : 0),
-    updated: result.modifiedCount || 0,
+    updated: 0,
     matched: result.matchedCount || 0,
+    skippedExisting: false,
   };
 }
 
@@ -451,13 +482,21 @@ async function scrapeBrand(brand, sellerId) {
   let inserted = 0;
   let updated = 0;
   let skipped = 0;
+  let existing = 0;
   const seenIds = new Set();
 
-  while (nextUrl && saved < maxListings) {
+  while (nextUrl && inserted < targetNew && saved < maxListings) {
     pageNumber += 1;
     console.log(`[scraper][${brand.make}] Fetching page ${pageNumber}: ${nextUrl}`);
 
-    const html = await fetchPage(nextUrl);
+    let html;
+    try {
+      html = await fetchPage(nextUrl);
+    } catch (error) {
+      console.error(`[scraper][${brand.make}] Failed to fetch page ${pageNumber}: ${error.message}`);
+      break;
+    }
+
     const page = parseListingPage(html, brand);
 
     if (!page.listings.length) {
@@ -466,7 +505,7 @@ async function scrapeBrand(brand, sellerId) {
     }
 
     for (const listing of page.listings) {
-      if (saved >= maxListings) break;
+      if (inserted >= targetNew || saved >= maxListings) break;
       if (seenIds.has(listing.sourceId)) continue;
 
       seenIds.add(listing.sourceId);
@@ -474,6 +513,7 @@ async function scrapeBrand(brand, sellerId) {
       if (dryRun) {
         console.log(JSON.stringify(listing, null, 2));
         saved += 1;
+        inserted += 1; // count as "new" in dry-run
         continue;
       }
 
@@ -481,7 +521,8 @@ async function scrapeBrand(brand, sellerId) {
         const r = await saveListing(listing, sellerId);
         inserted += r.inserted;
         updated += r.updated;
-        saved += 1;
+        if (r.skippedExisting) existing += 1;
+        if (!r.skippedExisting) saved += 1;
       } catch (error) {
         skipped += 1;
         console.warn(`[scraper][${brand.make}] Failed to save ${listing.sourceId}: ${error.message}`);
@@ -489,17 +530,17 @@ async function scrapeBrand(brand, sellerId) {
     }
 
     console.log(
-      `[scraper][${brand.make}] Page ${pageNumber}: ${page.listings.length} parsed, ${saved} processed (${inserted} inserted, ${updated} updated), ${skipped} skipped`
+      `[scraper][${brand.make}] Page ${pageNumber}: ${page.listings.length} parsed, ${inserted} new inserted, ${existing} already existed, ${skipped} errors (target ${targetNew})`
     );
 
-    nextUrl = saved < maxListings ? page.nextUrl : null;
+    nextUrl = inserted < targetNew && saved < maxListings ? page.nextUrl : null;
 
     if (nextUrl) {
       await sleep(pageDelayMs + Math.floor(Math.random() * pageDelayMs));
     }
   }
 
-  return { brand: brand.make, saved, inserted, updated, skipped, pages: pageNumber, seen: seenIds.size };
+  return { brand: brand.make, saved, inserted, updated, skipped, existing, pages: pageNumber, seen: seenIds.size, targetNew };
 }
 
 async function scrapeBrands(brands, sellerId) {
@@ -533,10 +574,16 @@ async function main() {
   const brands = resolveBrands(brandSelection);
 
   console.log(`[scraper] Selected ${brands.length} brand(s): ${brands.map((brand) => brand.make).join(', ')}`);
-  console.log(`[scraper] Max listings per brand: ${maxListings}${dryRun ? ' (dry run)' : ''}`);
+  console.log(`[scraper] Target NEW per brand: ${targetNew} (scan cap: ${maxListings})${dryRun ? ' (dry run)' : ''}`);
+
+  if (showHelp) {
+    printHelp();
+    return;
+  }
 
   if (!dryRun) {
-    if (!process.env.MONGO_URI) throw new Error('MONGO_URI is not configured');
+    if (!MONGO_URI) throw new Error('MONGO_URI (or MONGODB_URI) is not configured in server/.env');
+    process.env.MONGO_URI = MONGO_URI;
     await connectDB();
   }
 
@@ -555,7 +602,7 @@ async function main() {
 
     for (const result of results) {
       console.log(
-        `[scraper] ${result.brand}: ${result.inserted || 0} inserted, ${result.updated || 0} updated, ${result.skipped} skipped, ${result.pages} pages${
+        `[scraper] ${result.brand}: ${result.inserted || 0} NEW inserted, ${result.existing || 0} already existed, ${result.skipped} errors, ${result.pages} pages${
           result.error ? `, error: ${result.error}` : ''
         }`
       );
