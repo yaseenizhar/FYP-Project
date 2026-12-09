@@ -83,12 +83,12 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop nav links */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} className="hidden-mobile">
-          <PillNavLink to="/vehicles" icon={<CarFront size={16} />} chevron>Browse Vehicles</PillNavLink>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} className="hidden-mobile shrink-0 lg:gap-2 xl:gap-3">
+          <PillNavLink to="/vehicles" icon={<CarFront size={16} className="shrink-0" />} chevron>Browse Vehicles</PillNavLink>
           <PillNavLink
             to="/rentals"
             icon={
-              <span className="relative inline-flex items-center justify-center">
+              <span className="relative inline-flex shrink-0 items-center justify-center">
                 <CalendarDays size={16} />
                 <CarFront size={8} className="absolute -right-1 -bottom-0.5 rounded-full bg-amber-50" />
               </span>
@@ -100,7 +100,7 @@ export default function Navbar() {
         </div>
 
         {/* Search bar */}
-        <div ref={searchRef} style={{ position: 'relative', flex: '1', maxWidth: 340, margin: '0 16px' }} className="hidden-mobile">
+        <div ref={searchRef} style={{ position: 'relative', flex: '1 1 180px', maxWidth: 340, minWidth: 140, margin: '0 8px' }} className="hidden-mobile">
           <form onSubmit={handleSearch}>
             <div style={{ display: 'flex', alignItems: 'center', background: '#f8fafc', border: `1.5px solid ${searchFocus ? '#f59e0b' : '#e2e8f0'}`, borderRadius: 12, padding: '0 12px', height: 38, transition: 'border-color 0.15s', gap: 8 }}>
               <Search size={15} color="#94a3b8" style={{ flexShrink: 0 }} />
@@ -151,7 +151,7 @@ export default function Navbar() {
         </div>
 
         {/* Desktop right side */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }} className="hidden-mobile">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }} className="hidden-mobile shrink-0 lg:gap-2">
           {isAuthenticated ? (
             <>
               <IconBtn to="/favorites" icon={<Heart size={18} />} label="Favorites" />
@@ -159,11 +159,12 @@ export default function Navbar() {
               <IconBtnBadge to="/notifications" icon={<Bell size={18} />} label="Notifications" count={unreadNotifs} />
 
               {/* Avatar dropdown */}
-              <div style={{ position: 'relative', marginLeft: 4 }}>
+              <div style={{ position: 'relative', marginLeft: 4 }} className="shrink-0">
                 <button
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
                   onBlur={() => setTimeout(() => setUserMenuOpen(false), 160)}
-                  style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 12, border: 'none', background: 'transparent', cursor: 'pointer', transition: 'background 0.15s' }}
+                  className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap"
+                  style={{ padding: '6px 10px', borderRadius: 12, border: 'none', background: 'transparent', cursor: 'pointer', transition: 'background 0.15s' }}
                   onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                 >
@@ -171,7 +172,7 @@ export default function Navbar() {
                     {user?.avatar ? <img src={user.avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : user?.name?.[0]?.toUpperCase()}
                   </div>
                   <span style={{ fontSize: 13, fontWeight: 600, color: '#334155', maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name?.split(' ')[0]}</span>
-                  <ChevronDown size={13} color="#94a3b8" style={{ transform: userMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
+                  <ChevronDown size={13} color="#94a3b8" style={{ transform: userMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s', flexShrink: 0 }} />
                 </button>
 
                 <AnimatePresence>
@@ -204,21 +205,21 @@ export default function Navbar() {
               </div>
 
               {user?.role === 'seller' && (
-                <Link to="/vehicles/new" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#f59e0b', color: '#fff', fontWeight: 600, fontSize: 13, padding: '8px 16px', borderRadius: 10, textDecoration: 'none', marginLeft: 4, boxShadow: '0 2px 8px rgba(245,158,11,0.3)', transition: 'background 0.15s' }}
+                <Link to="/vehicles/new" className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap" style={{ background: '#f59e0b', color: '#fff', fontWeight: 600, fontSize: 13, padding: '8px 14px', borderRadius: 10, textDecoration: 'none', marginLeft: 4, boxShadow: '0 2px 8px rgba(245,158,11,0.3)', transition: 'background 0.15s' }}
                   onMouseEnter={e => e.currentTarget.style.background = '#d97706'}
                   onMouseLeave={e => e.currentTarget.style.background = '#f59e0b'}
                 >
-                  <Plus size={15} /> Post Ad
+                  <Plus size={15} className="shrink-0" /> Post Ad
                 </Link>
               )}
             </>
           ) : (
             <>
-              <Link to="/login" style={{ padding: '8px 16px', borderRadius: 10, fontSize: 13, fontWeight: 500, color: '#475569', textDecoration: 'none', transition: 'background 0.15s' }}
+              <Link to="/login" className="inline-flex shrink-0 items-center whitespace-nowrap" style={{ padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 500, color: '#475569', textDecoration: 'none', transition: 'background 0.15s' }}
                 onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
                 onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
               >Login</Link>
-              <Link to="/register" style={{ padding: '8px 18px', borderRadius: 10, fontSize: 13, fontWeight: 600, background: '#f59e0b', color: '#fff', textDecoration: 'none', whiteSpace: 'nowrap', boxShadow: '0 2px 8px rgba(245,158,11,0.3)', transition: 'background 0.15s' }}
+              <Link to="/register" className="inline-flex shrink-0 items-center whitespace-nowrap" style={{ padding: '8px 16px', borderRadius: 10, fontSize: 13, fontWeight: 600, background: '#f59e0b', color: '#fff', textDecoration: 'none', boxShadow: '0 2px 8px rgba(245,158,11,0.3)', transition: 'background 0.15s' }}
                 onMouseEnter={e => e.currentTarget.style.background = '#d97706'}
                 onMouseLeave={e => e.currentTarget.style.background = '#f59e0b'}
               >Register</Link>
@@ -309,7 +310,7 @@ function PillNavLink({ to, icon, children, chevron = false }) {
     <Link
       to={to}
       aria-current={active ? 'page' : undefined}
-      className={`inline-flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-medium transition-colors ${
+      className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
         active
           ? 'border-amber-300 bg-amber-100 text-neutral-900'
           : 'border-amber-200/60 bg-[#FDF2E3] text-neutral-700 hover:bg-amber-100/80'
@@ -317,14 +318,17 @@ function PillNavLink({ to, icon, children, chevron = false }) {
     >
       {icon}
       <span>{children}</span>
-      {chevron && <ChevronDown size={14} className="text-neutral-500" />}
+      {chevron && <ChevronDown size={14} className="shrink-0 text-neutral-500" />}
     </Link>
   );
 }
 
 function NavLink({ to, children }) {
   return (
-    <Link to={to} style={{ padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 500, color: '#475569', textDecoration: 'none', transition: 'background 0.15s, color 0.15s' }}
+    <Link
+      to={to}
+      className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap"
+      style={{ padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 500, color: '#475569', textDecoration: 'none', transition: 'background 0.15s, color 0.15s' }}
       onMouseEnter={e => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.color = '#0f172a'; }}
       onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#475569'; }}
     >{children}</Link>

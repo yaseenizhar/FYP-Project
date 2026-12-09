@@ -10,8 +10,8 @@ import { Car, SlidersHorizontal, ChevronDown } from 'lucide-react';
 
 const SORT_OPTIONS = [
   { value: '-createdAt', label: 'Newest First' },
-  { value: 'price', label: 'Price: Low → High' },
-  { value: '-price', label: 'Price: High → Low' },
+  { value: 'price', label: 'Price: Low to High' },
+  { value: '-price', label: 'Price: High to Low' },
   { value: '-views', label: 'Most Viewed' },
 ];
 
@@ -61,46 +61,57 @@ export default function ListingsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
 
-      {/* ── Sub-header ── */}
-      <div className="bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-              {loading ? 'Loading…' : total > 0 ? `${total.toLocaleString()} Vehicles` : params.get('search') ? `No results for "${params.get('search')}"` : 'Browse Vehicles'}
+      {/* Sub-header */}
+      <div className="bg-white border-b border-slate-200 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900 truncate">
+              {params.get('search') ? `Results for "${params.get('search')}"` : 'Browse Vehicles'}
             </h1>
-            {!loading && total > 0 && (
-              <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">Page {page} of {pages}</p>
-            )}
+            <p className="text-xs text-slate-500 mt-0.5">
+              {loading ? 'Loading...' : total > 0 ? `Page ${page} of ${pages}` : 'Find your next car'}
+            </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 sm:justify-end">
+            <div className="inline-flex shrink-0 items-center gap-3 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3.5 py-2 shadow-xs">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50/90">
+                <Car size={18} className="text-[#EA580C]" />
+              </div>
+              <span className="text-sm font-semibold text-slate-800 sm:text-base">Total Vehicle</span>
+              <span className="h-5 w-px shrink-0 bg-slate-200" aria-hidden="true" />
+              <span className="text-base font-bold tabular-nums text-[#EA580C] sm:text-lg">
+                {loading ? '...' : Number(total || 0).toLocaleString()}
+              </span>
+            </div>
+
             {/* Mobile filter button */}
             <button
               onClick={() => setMobileFilterOpen(true)}
-              className="lg:hidden inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:border-amber-400 hover:text-amber-600 transition-colors"
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-amber-400 hover:text-amber-600 lg:hidden"
             >
-              <SlidersHorizontal size={15} />
+              <SlidersHorizontal size={15} className="shrink-0" />
               <span>Filters</span>
             </button>
 
             {/* Sort dropdown */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <select
                 value={sort}
                 onChange={(e) => setSort(e.target.value)}
-                className="appearance-none pl-3 pr-8 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer"
+                className="cursor-pointer appearance-none whitespace-nowrap rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500"
               >
                 {SORT_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
               </select>
-              <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             </div>
           </div>
         </div>
       </div>
 
-      {/* ── Body ── */}
+      {/* Body */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="flex gap-6 items-start">
 
@@ -150,24 +161,17 @@ export default function ListingsPage() {
                 {pages > 1 && (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 40, flexWrap: 'wrap' }}>
                     {/* Prev */}
-                    <button
-                      onClick={() => page > 1 && setPage(page - 1)}
-                      disabled={page === 1}
-                      style={{ width: 38, height: 38, borderRadius: 10, border: '1.5px solid #e2e8f0', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: page === 1 ? 'not-allowed' : 'pointer', opacity: page === 1 ? 0.4 : 1, fontSize: 16, color: '#64748b' }}
-                    >‹</button>
 
-                    {/* Page numbers — smart windowing */}
+                    {/* Page numbers - smart windowing */}
                     {Array.from({ length: pages }, (_, i) => i + 1)
                       .filter(p => p === 1 || p === pages || Math.abs(p - page) <= 1)
                       .reduce((acc, p, idx, arr) => {
-                        if (idx > 0 && p - arr[idx - 1] > 1) acc.push('…');
+                        if (idx > 0 && p - arr[idx - 1] > 1) acc.push('...');
                         acc.push(p);
                         return acc;
                       }, [])
-                      .map((p, i) =>
-                        p === '…' ? (
-                          <span key={`ellipsis-${i}`} style={{ width: 38, textAlign: 'center', color: '#94a3b8', fontSize: 14 }}>…</span>
-                        ) : (
+                      .map((p) =>
+                        p === '...' ? null : (
                           <button
                             key={p}
                             onClick={() => setPage(p)}
@@ -177,12 +181,6 @@ export default function ListingsPage() {
                       )
                     }
 
-                    {/* Next */}
-                    <button
-                      onClick={() => page < pages && setPage(page + 1)}
-                      disabled={page === pages}
-                      style={{ width: 38, height: 38, borderRadius: 10, border: '1.5px solid #e2e8f0', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: page === pages ? 'not-allowed' : 'pointer', opacity: page === pages ? 0.4 : 1, fontSize: 16, color: '#64748b' }}
-                    >›</button>
                   </div>
                 )}
               </>

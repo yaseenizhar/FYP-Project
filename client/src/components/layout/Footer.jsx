@@ -57,7 +57,7 @@ export default function Footer() {
                 <MapPin size={13} color="#f59e0b" /> Karachi, Pakistan
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#475569' }}>
-                <Phone size={13} color="#f59e0b" /> +92 300 000 0000
+                <Phone size={13} color="#f59e0b" /> +92 311 001 0081
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#475569' }}>
                 <Mail size={13} color="#f59e0b" /> hello@automarket.pk

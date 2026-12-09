@@ -87,3 +87,18 @@ exports.changePassword = catchAsync(async (req, res, next) => {
   await user.save();
   await sendTokens(user, 200, res);
 });
+
+exports.getMe = catchAsync(async (req, res) => {
+  res.status(200).json({
+    status: 'success',
+    user: {
+      _id: req.user._id,
+      name: req.user.name,
+      email: req.user.email,
+      role: req.user.role,
+      phone: req.user.phone,
+      city: req.user.city,
+      avatar: req.user.avatar,
+    },
+  });
+});

@@ -1,9 +1,12 @@
 import { useSelector } from 'react-redux';
 import { Navigate, useLocation } from 'react-router-dom';
+import PageLoader from '../components/ui/PageLoader';
 
 export default function ProtectedRoute({ children, roles }) {
-  const { isAuthenticated, user } = useSelector((s) => s.auth);
+  const { isAuthenticated, user, hydrating } = useSelector((s) => s.auth);
   const location = useLocation();
+
+  if (hydrating) return <PageLoader />;
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;

@@ -1,10 +1,12 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
+import { useDispatch } from 'react-redux';
 import MainLayout from './components/layout/MainLayout';
 import ProtectedRoute from './routes/ProtectedRoute';
 import PublicRoute from './routes/PublicRoute';
 import PageLoader from './components/ui/PageLoader';
+import { hydrateAuth } from './features/auth/authSlice';
 
 // ── Eagerly loaded (critical first-render paths) ──────────────────────────────
 import HomePage          from './pages/HomePage';
@@ -32,6 +34,12 @@ const AdminUsers        = lazy(() => import('./pages/admin/AdminUsers'));
 const AdminVehicles     = lazy(() => import('./pages/admin/AdminVehicles'));
 
 export default function App() {
+  const dispatch = useDispatch();
+
+  useEffect(() => {
+    dispatch(hydrateAuth());
+  }, [dispatch]);
+
   return (
     <BrowserRouter>
       <Toaster position="top-right" richColors closeButton />

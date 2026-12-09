@@ -8,7 +8,7 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = store.getState().auth.accessToken;
+  const token = store.getState().auth.accessToken || localStorage.getItem('accessToken');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
@@ -24,7 +24,13 @@ const processQueue = (error, token = null) => {
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
-    const original = error.config;
+    const original = error.config || {};
+    const url = String(original.url || '');
+    const isAuthRoute = url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/refresh') || url.includes('/auth/me');
+
+    // Do not attempt refresh/logout loops for auth endpoints themselves.
+    if (isAuthRoute) return Promise.reject(error);
+
     if (error.response?.status === 401 && !original._retry) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
@@ -48,7 +54,10 @@ api.interceptors.response.use(
         return api(original);
       } catch (err) {
         processQueue(err, null);
-        store.dispatch(logout());
+        // Only force logout on explicit unauthorized refresh failure.
+        if (err?.response?.status === 401) {
+          store.dispatch(logout());
+        }
         return Promise.reject(err);
       } finally {
         isRefreshing = false;
