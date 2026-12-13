@@ -72,10 +72,10 @@ export default function Navbar() {
         transition: 'box-shadow 0.25s',
       }}
     >
-      <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 xl:max-w-[1280px]">
 
         {/* Logo */}
-        <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', flexShrink: 0 }}>
+        <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', flexShrink: 0, whiteSpace: 'nowrap' }}>
           <div style={{ width: 34, height: 34, background: '#f59e0b', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(245,158,11,0.35)' }}>
             <Car size={18} color="#fff" />
           </div>
@@ -83,7 +83,7 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop nav links */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} className="hidden-mobile shrink-0 lg:gap-2 xl:gap-3">
+        <div className="hidden xl:flex shrink-0 items-center gap-1">
           <PillNavLink to="/vehicles" icon={<CarFront size={16} className="shrink-0" />} chevron>Browse Vehicles</PillNavLink>
           <PillNavLink
             to="/rentals"
@@ -100,7 +100,7 @@ export default function Navbar() {
         </div>
 
         {/* Search bar */}
-        <div ref={searchRef} style={{ position: 'relative', flex: '1 1 180px', maxWidth: 340, minWidth: 140, margin: '0 8px' }} className="hidden-mobile">
+        <div ref={searchRef} className="hidden-mobile relative mx-2 flex-1 basis-[260px] min-w-[260px] max-w-[340px]">
           <form onSubmit={handleSearch}>
             <div style={{ display: 'flex', alignItems: 'center', background: '#f8fafc', border: `1.5px solid ${searchFocus ? '#f59e0b' : '#e2e8f0'}`, borderRadius: 12, padding: '0 12px', height: 38, transition: 'border-color 0.15s', gap: 8 }}>
               <Search size={15} color="#94a3b8" style={{ flexShrink: 0 }} />
@@ -151,12 +151,14 @@ export default function Navbar() {
         </div>
 
         {/* Desktop right side */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }} className="hidden-mobile shrink-0 lg:gap-2">
+        <div className="hidden-mobile flex shrink-0 items-center gap-1">
           {isAuthenticated ? (
             <>
-              <IconBtn to="/favorites" icon={<Heart size={18} />} label="Favorites" />
-              <IconBtn to="/chat" icon={<MessageCircle size={18} />} label="Messages" />
-              <IconBtnBadge to="/notifications" icon={<Bell size={18} />} label="Notifications" count={unreadNotifs} />
+              <div className="hidden xl:flex items-center gap-1">
+                <IconBtn to="/favorites" icon={<Heart size={18} />} label="Favorites" />
+                <IconBtn to="/chat" icon={<MessageCircle size={18} />} label="Messages" />
+                <IconBtnBadge to="/notifications" icon={<Bell size={18} />} label="Notifications" count={unreadNotifs} />
+              </div>
 
               {/* Avatar dropdown */}
               <div style={{ position: 'relative', marginLeft: 4 }} className="shrink-0">
@@ -164,14 +166,15 @@ export default function Navbar() {
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
                   onBlur={() => setTimeout(() => setUserMenuOpen(false), 160)}
                   className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap"
-                  style={{ padding: '6px 10px', borderRadius: 12, border: 'none', background: 'transparent', cursor: 'pointer', transition: 'background 0.15s' }}
+                  aria-label={user?.name ? `Account menu for ${user.name}` : 'Account menu'}
+                  title={user?.name}
+                  style={{ padding: '6px', borderRadius: 12, border: 'none', background: 'transparent', cursor: 'pointer', transition: 'background 0.15s' }}
                   onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                 >
                   <div style={{ width: 30, height: 30, borderRadius: '50%', background: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 12, fontWeight: 700, overflow: 'hidden', flexShrink: 0 }}>
                     {user?.avatar ? <img src={user.avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : user?.name?.[0]?.toUpperCase()}
                   </div>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: '#334155', maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name?.split(' ')[0]}</span>
                   <ChevronDown size={13} color="#94a3b8" style={{ transform: userMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s', flexShrink: 0 }} />
                 </button>
 
@@ -205,7 +208,7 @@ export default function Navbar() {
               </div>
 
               {user?.role === 'seller' && (
-                <Link to="/vehicles/new" className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap" style={{ background: '#f59e0b', color: '#fff', fontWeight: 600, fontSize: 13, padding: '8px 14px', borderRadius: 10, textDecoration: 'none', marginLeft: 4, boxShadow: '0 2px 8px rgba(245,158,11,0.3)', transition: 'background 0.15s' }}
+                <Link to="/vehicles/new" className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap" style={{ background: '#f59e0b', color: '#fff', fontWeight: 600, fontSize: 13, padding: '8px 10px', borderRadius: 10, textDecoration: 'none', marginLeft: 4, boxShadow: '0 2px 8px rgba(245,158,11,0.3)', transition: 'background 0.15s' }}
                   onMouseEnter={e => e.currentTarget.style.background = '#d97706'}
                   onMouseLeave={e => e.currentTarget.style.background = '#f59e0b'}
                 >
@@ -295,6 +298,8 @@ export default function Navbar() {
       <style>{`
         @media (max-width: 767px) {
           .hidden-mobile { display: none !important; }
+        }
+        @media (max-width: 1279px) {
           .show-mobile { display: flex !important; }
         }
       `}</style>
@@ -310,7 +315,7 @@ function PillNavLink({ to, icon, children, chevron = false }) {
     <Link
       to={to}
       aria-current={active ? 'page' : undefined}
-      className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+      className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 py-2 text-sm font-medium transition-colors ${
         active
           ? 'border-amber-300 bg-amber-100 text-neutral-900'
           : 'border-amber-200/60 bg-[#FDF2E3] text-neutral-700 hover:bg-amber-100/80'
@@ -337,7 +342,7 @@ function NavLink({ to, children }) {
 
 function IconBtn({ to, icon, label }) {
   return (
-    <Link to={to} aria-label={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, borderRadius: 10, color: '#64748b', textDecoration: 'none', transition: 'background 0.15s, color 0.15s' }}
+    <Link to={to} aria-label={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: 10, color: '#64748b', textDecoration: 'none', transition: 'background 0.15s, color 0.15s' }}
       onMouseEnter={e => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.color = '#0f172a'; }}
       onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#64748b'; }}
     >{icon}</Link>
@@ -346,7 +351,7 @@ function IconBtn({ to, icon, label }) {
 
 function IconBtnBadge({ to, icon, label, count }) {
   return (
-    <Link to={to} aria-label={label} style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, borderRadius: 10, color: '#64748b', textDecoration: 'none', transition: 'background 0.15s, color 0.15s' }}
+    <Link to={to} aria-label={label} style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: 10, color: '#64748b', textDecoration: 'none', transition: 'background 0.15s, color 0.15s' }}
       onMouseEnter={e => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.color = '#0f172a'; }}
       onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#64748b'; }}
     >
