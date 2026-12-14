@@ -1,24 +1,38 @@
 import { useState } from 'react';
-import { Fuel, Gauge, Snowflake, Star, Users } from 'lucide-react';
-
-const FALLBACK_IMAGE =
-  'https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Toyota_Corolla_Altis_%28E210%29_Singapore_1_September_2021.jpg/1280px-Toyota_Corolla_Altis_%28E210%29_Singapore_1_September_2021.jpg';
+import { CarFront, Fuel, Gauge, Snowflake, Star, Users } from 'lucide-react';
 
 const pkr = (n) => `PKR ${Number(n).toLocaleString('en-PK')}`;
 
+const COLOR_DOT = {
+  Black: 'bg-[#111827]',
+  White: 'bg-white border border-slate-400',
+  Grey: 'bg-slate-400',
+  Gray: 'bg-slate-400',
+  Silver: 'bg-slate-300',
+  Red: 'bg-red-600',
+  Blue: 'bg-blue-600',
+};
+
 export default function RentalVehicleCard({ car, onBook }) {
-  const [imgSrc, setImgSrc] = useState(car.image);
+  const [imgFailed, setImgFailed] = useState(false);
 
   return (
     <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5">
       <div className="h-48 w-full overflow-hidden rounded-lg bg-slate-50 sm:h-52">
-        <img
-          src={imgSrc}
-          alt={car.name}
-          loading="lazy"
-          onError={() => setImgSrc(FALLBACK_IMAGE)}
-          className="h-full w-full object-cover"
-        />
+        {imgFailed ? (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-400">
+            <CarFront size={40} strokeWidth={1.5} />
+            <span className="text-xs font-medium">Image unavailable</span>
+          </div>
+        ) : (
+          <img
+            src={car.image}
+            alt={car.name}
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover"
+          />
+        )}
       </div>
 
       <div className="mt-4 flex flex-1 flex-col">
@@ -28,6 +42,11 @@ export default function RentalVehicleCard({ car, onBook }) {
             <p className="mt-0.5 text-sm text-slate-500">
               {car.year} <span className="text-slate-300">·</span> {car.make} <span className="text-slate-300">·</span> {car.type}
             </p>
+            {car.color && (
+                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50/90 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${COLOR_DOT[car.color] || 'bg-slate-900'}`} aria-hidden="true" /> {car.color}
+                </span>
+            )}
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">
             <Star size={12} fill="#f59e0b" stroke="#f59e0b" /> {car.rating.toFixed(1)}

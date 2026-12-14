@@ -13,6 +13,7 @@ import {
   PRICE_MAX,
   PRICE_MIN,
   RENTAL_CARS,
+  colorCounts,
   rateFor,
   typeCounts,
 } from '../components/rentals/rentalData';
@@ -22,6 +23,7 @@ const EMPTY_FILTERS = {
   types: [],
   makes: [],
   transmission: [],
+  colors: [],
   priceMin: PRICE_MIN,
   priceMax: PRICE_MAX,
   bookingType: 'Self Drive',
@@ -34,7 +36,7 @@ function combine(date, time) {
   return d;
 }
 
-const COUNTS = typeCounts(RENTAL_CARS);
+const COUNTS = { ...typeCounts(RENTAL_CARS), colors: colorCounts(RENTAL_CARS) };
 
 export default function CarRentalPage() {
   const today = useMemo(() => {
@@ -75,6 +77,11 @@ export default function CarRentalPage() {
       if (filters.types.length && !filters.types.includes(car.type)) return false;
       if (filters.makes.length && !filters.makes.includes(car.make)) return false;
       if (filters.transmission.length && !filters.transmission.includes(car.transmission)) return false;
+      if (filters.colors.length) {
+        const carColor = (car.color || '').trim().toLowerCase();
+        const selectedColors = filters.colors.map((c) => c.trim().toLowerCase());
+        if (!selectedColors.includes(carColor)) return false;
+      }
       if (filters.bookingType === 'Out of City / Chauffeur' && !car.chauffeur) return false;
       const rate = rateFor(car, filters.bookingType);
       if (rate < filters.priceMin || rate > filters.priceMax) return false;

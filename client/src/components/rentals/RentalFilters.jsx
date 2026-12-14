@@ -1,5 +1,5 @@
 import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { MAKES, PRICE_MAX, PRICE_MIN, TRANSMISSIONS, VEHICLE_TYPES } from './rentalData';
+import { COLORS, MAKES, PRICE_MAX, PRICE_MIN, TRANSMISSIONS, VEHICLE_TYPES } from './rentalData';
 
 const checkboxClass =
   'h-4 w-4 rounded border-slate-300 text-amber-500 accent-amber-500 focus:ring-amber-400';
@@ -68,6 +68,18 @@ function FilterContent({ filters, onChange, counts, onClear }) {
             checked={filters.transmission.includes(transmission)}
             onChange={() => set({ transmission: toggleValue(filters.transmission, transmission) })}
             label={transmission}
+          />
+        ))}
+      </FilterGroup>
+
+      <FilterGroup title="Color">
+        {COLORS.map((color) => (
+          <CheckRow
+            key={color}
+            checked={filters.colors.includes(color)}
+            onChange={() => set({ colors: filters.colors.includes(color) ? [] : [color] })}
+            label={color}
+            count={counts.colors?.[color] || 0}
           />
         ))}
       </FilterGroup>

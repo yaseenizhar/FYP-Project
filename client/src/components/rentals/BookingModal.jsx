@@ -357,7 +357,7 @@ export default function BookingModal(props) {
           phone: form.phone.trim(),
           cnic: form.cnic.trim(),
           notes: form.notes.trim(),
-          carName: legacy.car.name,
+          carName: legacy.car.title || legacy.car.name,
           bookingMode: legacy.mode,
           pickupLocation: legacy.location?.address || '',
           pickupDate: legacy.pickup?.date ? new Date(legacy.pickup.date).toISOString() : '',

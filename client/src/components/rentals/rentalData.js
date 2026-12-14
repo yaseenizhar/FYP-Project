@@ -2,6 +2,7 @@ export const VEHICLE_TYPES = ['Sedan', 'SUV', 'Hatchback', 'Luxury', 'Van / Hiac
 export const MAKES = ['Toyota', 'Honda', 'Suzuki', 'Kia', 'Hyundai'];
 export const BOOKING_TYPES = ['Self Drive', 'With Driver', 'Out of City / Chauffeur'];
 export const TRANSMISSIONS = ['Automatic', 'Manual'];
+export const COLORS = ['Black', 'White'];
 
 export const PRICE_MIN = 0;
 export const PRICE_MAX = 25000;
@@ -23,13 +24,17 @@ export const RENTAL_CARS = [
   {
     id: 'corolla-altis',
     name: 'Toyota Corolla Altis 1.6',
+    title: 'Toyota Corolla Altis 1.6 - Black',
     year: 2021,
     type: 'Sedan',
     make: 'Toyota',
     transmission: 'Automatic',
     seats: 5,
+    color: 'Black',
+    description:
+      'Toyota Corolla Altis 1.6 in Black - a comfortable, fuel-efficient sedan available for Self Drive or With Driver bookings.',
     image: WIKI(
-      '5/53/Toyota_Corolla_Altis_%28E210%29_Singapore_1_September_2021.jpg/1280px-Toyota_Corolla_Altis_%28E210%29_Singapore_1_September_2021.jpg'
+      '0/0a/Toyota_Corolla_Altis_ZRE211_1.6_V_Attitude_Black_Mica.jpg/1280px-Toyota_Corolla_Altis_ZRE211_1.6_V_Attitude_Black_Mica.jpg'
     ),
     selfDriveRate: 6500,
     withDriverRate: 8000,
@@ -45,6 +50,7 @@ export const RENTAL_CARS = [
     make: 'Toyota',
     transmission: 'Automatic',
     seats: 5,
+    color: 'White',
     image: WIKI(
       'd/d6/2022_Toyota_Yaris_ATIV_1.2_Premium_Luxury.jpg/1280px-2022_Toyota_Yaris_ATIV_1.2_Premium_Luxury.jpg'
     ),
@@ -57,13 +63,17 @@ export const RENTAL_CARS = [
   {
     id: 'civic-rs',
     name: 'Honda Civic RS Turbo',
+    title: 'Honda Civic RS Turbo - White',
     year: 2022,
     type: 'Sedan',
     make: 'Honda',
     transmission: 'Automatic',
     seats: 5,
+    color: 'White',
+    description:
+      'Honda Civic RS Turbo in White - a sporty turbocharged sedan available for Self Drive or With Driver bookings.',
     image: WIKI(
-      '6/65/2022_Honda_Civic_RS_1.5_FE1_%2820220317%29_01.jpg/1280px-2022_Honda_Civic_RS_1.5_FE1_%2820220317%29_01.jpg'
+      '6/61/2022_Honda_Civic_Sedan_EX_in_Platinum_White_Pearl%2C_front_left.jpg/1280px-2022_Honda_Civic_Sedan_EX_in_Platinum_White_Pearl%2C_front_left.jpg'
     ),
     selfDriveRate: 9000,
     withDriverRate: 11000,
@@ -79,6 +89,7 @@ export const RENTAL_CARS = [
     make: 'Kia',
     transmission: 'Automatic',
     seats: 5,
+    color: 'Black',
     image: WIKI(
       'c/c5/Kia_Sportage_%28NQ5%3B_2021%29.jpg/1280px-Kia_Sportage_%28NQ5%3B_2021%29.jpg'
     ),
@@ -96,6 +107,7 @@ export const RENTAL_CARS = [
     make: 'Suzuki',
     transmission: 'Automatic',
     seats: 4,
+    color: 'White',
     image: WIKI(
       '9/97/2021-2025_Suzuki_Alto_L.jpg/1280px-2021-2025_Suzuki_Alto_L.jpg'
     ),
@@ -113,6 +125,7 @@ export const RENTAL_CARS = [
     make: 'Toyota',
     transmission: 'Automatic',
     seats: 7,
+    color: 'White',
     image: WIKI(
       '0/0e/Toyota_Fortuner_4x4_Legender_%28LTD%29_2022.jpg/1280px-Toyota_Fortuner_4x4_Legender_%28LTD%29_2022.jpg'
     ),
@@ -130,6 +143,7 @@ export const RENTAL_CARS = [
     make: 'Hyundai',
     transmission: 'Automatic',
     seats: 5,
+    color: 'White',
     image: WIKI(
       'f/f1/Hyundai_Tucson_%28NX4%29_1X7A0424.jpg/1280px-Hyundai_Tucson_%28NX4%29_1X7A0424.jpg'
     ),
@@ -147,8 +161,9 @@ export const RENTAL_CARS = [
     make: 'Suzuki',
     transmission: 'Manual',
     seats: 5,
+    color: 'Black',
     image: WIKI(
-      '7/78/Suzuki_Celerio_1.0_GLX_Sport_EZ_Drive_2017_%2834739597501%29.jpg/1280px-Suzuki_Celerio_1.0_GLX_Sport_EZ_Drive_2017_%2834739597501%29.jpg'
+      '8/8d/Suzuki_Celerio_1.0_GLX_Sport_2014.jpg/1280px-Suzuki_Celerio_1.0_GLX_Sport_2014.jpg'
     ),
     selfDriveRate: 4500,
     withDriverRate: 5800,
@@ -164,6 +179,7 @@ export const RENTAL_CARS = [
     make: 'Toyota',
     transmission: 'Manual',
     seats: 12,
+    color: 'White',
     image: WIKI(
       '8/89/2019_Toyota_HiAce_Commuter.jpg/1280px-2019_Toyota_HiAce_Commuter.jpg'
     ),
@@ -176,13 +192,17 @@ export const RENTAL_CARS = [
   {
     id: 'city-aspire',
     name: 'Honda City 1.5 Aspire',
+    title: 'Honda City 1.5 Aspire - Black',
     year: 2021,
     type: 'Sedan',
     make: 'Honda',
     transmission: 'Automatic',
     seats: 5,
+    color: 'Black',
+    description:
+      'Honda City 1.5 Aspire in Black - a reliable, economical sedan available for Self Drive or With Driver bookings.',
     image: WIKI(
-      '6/69/Honda_City_1.5_RS_2020_%281%29.jpg/1280px-Honda_City_1.5_RS_2020_%281%29.jpg'
+      '6/6e/Honda_City_GN2_FL2_1.5_V_Crystal_Black_Pearl_01.jpg/1280px-Honda_City_GN2_FL2_1.5_V_Crystal_Black_Pearl_01.jpg'
     ),
     selfDriveRate: 6000,
     withDriverRate: 7500,
@@ -198,8 +218,9 @@ export const RENTAL_CARS = [
     make: 'Kia',
     transmission: 'Automatic',
     seats: 4,
+    color: 'White',
     image: WIKI(
-      '5/50/2022_Kia_Picanto_GT-Line_1.0_Front.jpg/1280px-2022_Kia_Picanto_GT-Line_1.0_Front.jpg'
+      '9/9f/Moscow%2C_Kia_Picanto_white%2C_Mar_2024_02.jpg/1280px-Moscow%2C_Kia_Picanto_white%2C_Mar_2024_02.jpg'
     ),
     selfDriveRate: 4000,
     withDriverRate: 5200,
@@ -215,6 +236,7 @@ export const RENTAL_CARS = [
     make: 'Mercedes-Benz',
     transmission: 'Automatic',
     seats: 5,
+    color: 'Black',
     image: WIKI(
       '2/29/Mercedes-AMG_C_43_%28W206%29_1X7A0893.jpg/1280px-Mercedes-AMG_C_43_%28W206%29_1X7A0893.jpg'
     ),
@@ -233,6 +255,13 @@ export function rateFor(car, bookingType) {
 export function typeCounts(cars = RENTAL_CARS) {
   return cars.reduce((acc, car) => {
     acc[car.type] = (acc[car.type] || 0) + 1;
+    return acc;
+  }, {});
+}
+
+export function colorCounts(cars = RENTAL_CARS) {
+  return cars.reduce((acc, car) => {
+    if (car.color) acc[car.color] = (acc[car.color] || 0) + 1;
     return acc;
   }, {});
 }
