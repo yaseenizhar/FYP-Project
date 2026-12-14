@@ -8,6 +8,7 @@ import DateTimePicker from '../components/rentals/DateTimePicker';
 import RentalFilters from '../components/rentals/RentalFilters';
 import RentalVehicleCard from '../components/rentals/RentalVehicleCard';
 import BookingModal from '../components/rentals/BookingModal';
+import TotalVehicleBadge from '../components/ui/TotalVehicleBadge';
 import {
   BOOKING_TYPES,
   PRICE_MAX,
@@ -217,12 +218,6 @@ export default function CarRentalPage() {
 
         <section ref={resultsRef} className="mt-8 w-full">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-semibold text-slate-900">Available Vehicles</h2>
-              <p className="mt-0.5 text-sm text-slate-500">
-                {filteredCars.length} {filteredCars.length === 1 ? 'vehicle' : 'vehicles'} available for rent
-              </p>
-            </div>
             <button
               type="button"
               onClick={() => setMobileFiltersOpen(true)}
@@ -230,6 +225,9 @@ export default function CarRentalPage() {
             >
               <SlidersHorizontal size={14} /> Filters
             </button>
+            <div className="ml-auto">
+              <TotalVehicleBadge count={filteredCars.length} />
+            </div>
           </div>
 
           <div className="flex w-full flex-col items-start gap-6 lg:flex-row lg:gap-8">

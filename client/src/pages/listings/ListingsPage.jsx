@@ -5,6 +5,7 @@ import api from '../../utils/axios';
 import VehicleCard from '../../components/vehicles/VehicleCard';
 import FilterSidebar from '../../components/vehicles/FilterSidebar';
 import { VehicleCardSkeleton } from '../../components/ui/Skeleton';
+import TotalVehicleBadge from '../../components/ui/TotalVehicleBadge';
 import useDebounce from '../../hooks/useDebounce';
 import { Car, SlidersHorizontal, ChevronDown } from 'lucide-react';
 
@@ -74,16 +75,7 @@ export default function ListingsPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 sm:justify-end">
-            <div className="inline-flex shrink-0 items-center gap-3 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3.5 py-2 shadow-xs">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50/90">
-                <Car size={18} className="text-[#EA580C]" />
-              </div>
-              <span className="text-sm font-semibold text-slate-800 sm:text-base">Total Vehicle</span>
-              <span className="h-5 w-px shrink-0 bg-slate-200" aria-hidden="true" />
-              <span className="text-base font-bold tabular-nums text-[#EA580C] sm:text-lg">
-                {loading ? '...' : Number(total || 0).toLocaleString()}
-              </span>
-            </div>
+            <TotalVehicleBadge count={total} loading={loading} />
 
             {/* Mobile filter button */}
             <button
