@@ -246,6 +246,50 @@ export const RENTAL_CARS = [
     rating: 5.0,
     trips: 29,
   },
+  {
+    id: 'corolla-grande-2025',
+    name: 'Toyota Corolla Grande 2025',
+    year: 2025,
+    type: 'Sedan',
+    make: 'Toyota',
+    transmission: 'Automatic',
+    seats: 5,
+    color: 'White',
+    ac: true,
+    fuel: 'Petrol',
+    description:
+      'Toyota Corolla Grande 2025 in White - the latest Corolla sedan, available for Self Drive or With Driver bookings.',
+    image: WIKI(
+      'b/b3/2022_Toyota_Corolla_2.0_XLI_CVT_%28Brazil%29.jpg/1280px-2022_Toyota_Corolla_2.0_XLI_CVT_%28Brazil%29.jpg'
+    ),
+    selfDriveRate: 7000,
+    withDriverRate: 9000,
+    chauffeur: true,
+    rating: 4.9,
+    trips: 36,
+  },
+  {
+    id: 'civic-x-2022',
+    name: 'Honda Civic X 2022',
+    year: 2022,
+    type: 'Sedan',
+    make: 'Honda',
+    transmission: 'Automatic',
+    seats: 5,
+    color: 'Black',
+    ac: true,
+    fuel: 'Petrol',
+    description:
+      'Honda Civic X 2022 in Black - the tenth-generation Civic sedan, available for Self Drive or With Driver bookings.',
+    image: WIKI(
+      '5/5f/2018_Honda_Civic_EX%2C_Front_Left%2C_05-09-2021.jpg/1280px-2018_Honda_Civic_EX%2C_Front_Left%2C_05-09-2021.jpg'
+    ),
+    selfDriveRate: 8500,
+    withDriverRate: 10500,
+    chauffeur: true,
+    rating: 4.8,
+    trips: 52,
+  },
 ];
 
 export function rateFor(car, bookingType) {
