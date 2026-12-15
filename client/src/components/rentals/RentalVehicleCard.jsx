@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CarFront, Fuel, Gauge, Snowflake, Star, Users } from 'lucide-react';
+import { CarFront, Fuel, Gauge, Lock, Snowflake, Star, Users } from 'lucide-react';
 
 const pkr = (n) => `PKR ${Number(n).toLocaleString('en-PK')}`;
 
@@ -15,10 +15,19 @@ const COLOR_DOT = {
 
 export default function RentalVehicleCard({ car, onBook }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const reserved = Boolean(car.isReserved) || car.status === 'reserved';
 
   return (
     <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5">
-      <div className="h-48 w-full overflow-hidden rounded-lg bg-slate-50 sm:h-52">
+      <div className="relative h-48 w-full overflow-hidden rounded-lg bg-slate-50 sm:h-52">
+        {reserved && (
+          <div className="pointer-events-none absolute left-0 top-0 z-10 h-[100px] w-[100px] overflow-hidden" aria-hidden="true">
+            <div className="absolute left-[-35px] top-[20px] w-[140px] -rotate-45 bg-[#b91c1c] py-1 text-center text-[11px] font-bold uppercase leading-tight tracking-wide text-white shadow-md">
+              <div>Reserved</div>
+              <div className="flex items-center justify-center gap-0.5">🔒 Booked</div>
+            </div>
+          </div>
+        )}
         {imgFailed ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-400">
             <CarFront size={40} strokeWidth={1.5} />
@@ -43,14 +52,20 @@ export default function RentalVehicleCard({ car, onBook }) {
               {car.year} <span className="text-slate-300">·</span> {car.make} <span className="text-slate-300">·</span> {car.type}
             </p>
             {car.color && (
-                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50/90 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${COLOR_DOT[car.color] || 'bg-slate-900'}`} aria-hidden="true" /> {car.color}
-                </span>
+              <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50/90 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${COLOR_DOT[car.color] || 'bg-slate-900'}`} aria-hidden="true" /> {car.color}
+              </span>
             )}
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">
-            <Star size={12} fill="#f59e0b" stroke="#f59e0b" /> {car.rating.toFixed(1)}
-          </span>
+          {reserved ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-[#b91c1c]">
+              <Lock size={11} /> Booked • Reserved
+            </span>
+          ) : (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">
+              <Star size={12} fill="#f59e0b" stroke="#f59e0b" /> {car.rating.toFixed(1)}
+            </span>
+          )}
         </div>
 
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-slate-600">
@@ -61,24 +76,37 @@ export default function RentalVehicleCard({ car, onBook }) {
         </div>
         <p className="mt-1.5 text-xs text-slate-500">{car.trips} trips completed</p>
 
-        <div className="mt-auto grid grid-cols-2 gap-3 pt-5">
-          <button
-            type="button"
-            onClick={() => onBook(car, 'Self Drive')}
-            className="flex flex-col items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-center transition-colors hover:border-amber-400 hover:bg-amber-50/40"
-          >
-            <span className="text-[13px] font-semibold text-slate-900">Self Drive</span>
-            <span className="mt-0.5 text-[11px] font-medium text-slate-500">{pkr(car.selfDriveRate)}/day</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onBook(car, 'With Driver')}
-            className="flex flex-col items-center justify-center rounded-lg bg-amber-500 px-3 py-2.5 text-center text-white transition-colors hover:bg-amber-600"
-          >
-            <span className="text-[13px] font-semibold">With Driver</span>
-            <span className="mt-0.5 text-[11px] font-medium text-amber-100">{pkr(car.withDriverRate)}/day</span>
-          </button>
-        </div>
+        {reserved ? (
+          <div className="mt-auto grid grid-cols-2 gap-3 pt-5">
+            <div className="cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-center">
+              <div className="text-xs font-bold uppercase text-[#b91c1c]">RESERVED / BOOKED</div>
+              <div className="mt-0.5 text-[11px] text-slate-500">Unavailable - Already Booked</div>
+            </div>
+            <div className="cursor-not-allowed rounded-xl bg-[#b91c1c] px-3 py-2.5 text-center text-white">
+              <div className="flex items-center justify-center gap-1.5 text-xs font-bold"><Lock size={12} /> Reserved</div>
+              <div className="mt-0.5 text-[11px] text-red-100">This vehicle has been booked</div>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-auto grid grid-cols-2 gap-3 pt-5">
+            <button
+              type="button"
+              onClick={() => onBook(car, 'Self Drive')}
+              className="flex flex-col items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-center transition-colors hover:border-amber-400 hover:bg-amber-50/40"
+            >
+              <span className="text-[13px] font-semibold text-slate-900">Self Drive</span>
+              <span className="mt-0.5 text-[11px] font-medium text-slate-500">{pkr(car.selfDriveRate)}/day</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onBook(car, 'With Driver')}
+              className="flex flex-col items-center justify-center rounded-lg bg-amber-500 px-3 py-2.5 text-center text-white transition-colors hover:bg-amber-600"
+            >
+              <span className="text-[13px] font-semibold">With Driver</span>
+              <span className="mt-0.5 text-[11px] font-medium text-amber-100">{pkr(car.withDriverRate)}/day</span>
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );

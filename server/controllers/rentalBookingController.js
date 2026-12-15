@@ -1,4 +1,5 @@
 ﻿const RentalBooking = require('../models/RentalBooking');
+const RentalVehicle = require('../models/RentalVehicle');
 const catchAsync = require('../utils/catchAsync');
 const AppError = require('../utils/appError');
 const { formatWhatsAppPhone } = require('../utils/phone');
@@ -36,6 +37,8 @@ const formatBookingTime = (timeStr) => {
   return `${hour}:${minute} ${period}`;
 };
 
+const formatPKR = (n) => `PKR ${Number(n || 0).toLocaleString('en-PK')}`;
+
 exports.createRentalBooking = catchAsync(async (req, res, next) => {
   const {
     name,
@@ -44,28 +47,61 @@ exports.createRentalBooking = catchAsync(async (req, res, next) => {
     notes,
     carName,
     bookingMode,
+    bookingType,
     pickupLocation,
+    dropoffLocation,
     pickupDate,
     pickupTime,
     dropoffDate,
     dropoffTime,
     days,
     total,
+    totalPrice,
+    vehicleId,
+    vehicleTitle,
+    color,
+    image,
   } = req.body || {};
 
-  if (!name || !phone || !carName || !pickupLocation) {
+  const customerName = String(name || '').trim();
+  const customerPhone = String(phone || '').trim();
+  const carLabel = String(vehicleTitle || carName || '').trim();
+  const selectedType = String(bookingType || bookingMode || '').trim();
+
+  if (!customerName || !customerPhone || !carLabel || !pickupLocation) {
     return next(new AppError('Name, phone, car name, and pickup location are required.', 400));
   }
 
-  const formattedPhone = formatWhatsAppPhone(phone);
+  const formattedPhone = formatWhatsAppPhone(customerPhone);
   if (!formattedPhone) {
     return next(new AppError('Invalid phone number.', 400));
   }
 
-  const customerName = String(name).trim();
+  const vehicleLookup = vehicleId
+    ? {
+        $or: [
+          { slug: String(vehicleId).trim() },
+          { id: String(vehicleId).trim() },
+          { name: carLabel },
+          { title: carLabel },
+        ],
+      }
+    : { $or: [{ name: carLabel }, { title: carLabel }] };
+
+  const vehicle = await RentalVehicle.findOne(vehicleLookup);
+
+  if (vehicle && (vehicle.isReserved === true || vehicle.status === 'reserved')) {
+    return next(new AppError('This vehicle is already reserved/booked.', 409));
+  }
+
   const pickupLocationFormatted = formatPickupLocation(pickupLocation);
+  const dropoffLocationFormatted = formatPickupLocation(dropoffLocation || pickupLocation);
   const formattedDate = formatBookingDate(pickupDate);
   const formattedTime = formatBookingTime(pickupTime);
+  const formattedDropoffDate = formatBookingDate(dropoffDate);
+  const formattedDropoffTime = formatBookingTime(dropoffTime);
+  const price = Number(totalPrice ?? total ?? 0);
+  const carColor = String(color || vehicle?.color || '').trim();
 
   const message = `🎉 *AutoMarket - BOOKING CONFIRMED!*
 
@@ -75,21 +111,98 @@ Your car booking has been successfully confirmed.
 
 🚘 *BOOKING DETAILS*
 
-🚗 *Car:* ${carName}
+🚗 *Car:* ${carLabel}
+${carColor ? `🎨 *Color:* ${carColor}\n` : ''}🛞 *Booking Type:* ${selectedType || 'With Driver'}
 
 📍 *Pickup Location:* ${pickupLocationFormatted}
 
-📅 *Date:* ${formattedDate}
+🏁 *Drop-off Location:* ${dropoffLocationFormatted}
 
-⏰ *Pickup Time:* ${formattedTime}
+📅 *Pick-up:* ${formattedDate}${formattedTime ? ` • ${formattedTime}` : ''}
+
+📅 *Drop-off:* ${formattedDropoffDate}${formattedDropoffTime ? ` • ${formattedDropoffTime}` : ''}
+
+💰 *Total Price:* ${formatPKR(price)}
 
 ━━━━━━━━━━━━━━━━━━
 
-✅ *Thank you for choosing AutoMarket!*
+✅ *Status:* RESERVED / BOOKED
 
-We appreciate your trust. Wishing you a safe and comfortable journey!
+Thank you for choosing AutoMarket! We appreciate your trust. Wishing you a safe and comfortable journey!
 
 *Have a great ride with AutoMarket!* 🚘`;
+
+  const booking = await RentalBooking.create({
+    customerName,
+    customerPhone,
+    formattedPhone,
+    cnic,
+    notes,
+    carName: carLabel,
+    vehicleId: vehicleId || vehicle?.slug || undefined,
+    vehicleTitle: carLabel,
+    color: carColor || undefined,
+    bookingType: selectedType || undefined,
+    bookingMode: selectedType || undefined,
+    pickupLocation: String(pickupLocation).trim(),
+    dropoffLocation: String(dropoffLocation || pickupLocation).trim(),
+    pickupDate,
+    pickupTime,
+    dropoffDate,
+    dropoffTime,
+    days,
+    total: total ?? price,
+    totalPrice: price,
+    status: 'reserved',
+    whatsappMessage: message,
+    whatsappStatus: 'failed',
+    whatsappResponse: null,
+    whatsappError: null,
+  });
+
+  let reservedVehicle = null;
+
+  if (vehicle) {
+    reservedVehicle = await RentalVehicle.findOneAndUpdate(
+      { _id: vehicle._id, isReserved: { $ne: true } },
+      {
+        $set: {
+          isReserved: true,
+          status: 'reserved',
+          reservedBookingId: booking._id,
+          reservedAt: new Date(),
+        },
+      },
+      { new: true }
+    );
+  } else if (vehicleId) {
+    reservedVehicle = await RentalVehicle.findOneAndUpdate(
+      { slug: String(vehicleId).trim() },
+      {
+        $setOnInsert: {
+          id: String(vehicleId).trim(),
+          slug: String(vehicleId).trim(),
+          name: carLabel,
+          title: carLabel,
+          color: carColor || undefined,
+          image: image || undefined,
+          images: image ? [image] : [],
+        },
+        $set: {
+          isReserved: true,
+          status: 'reserved',
+          reservedBookingId: booking._id,
+          reservedAt: new Date(),
+        },
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+  }
+
+  if (!reservedVehicle && (vehicle || vehicleId)) {
+    await RentalBooking.deleteOne({ _id: booking._id });
+    return next(new AppError('This vehicle is already reserved/booked.', 409));
+  }
 
   let whatsappStatus = 'failed';
   let whatsappResponse = null;
@@ -100,32 +213,44 @@ We appreciate your trust. Wishing you a safe and comfortable journey!
     whatsappStatus = 'sent';
   } catch (err) {
     whatsappError = err.response?.data?.error?.message || err.message || 'Failed to send WhatsApp message';
+    if (err.response?.data) whatsappResponse = err.response.data;
+    console.error('WhatsApp booking message failed:', whatsappError, err.response?.data || '');
   }
 
-  const booking = await RentalBooking.create({
-    customerName,
-    customerPhone: phone,
-    formattedPhone,
-    cnic,
-    notes,
-    carName,
-    bookingMode,
-    pickupLocation: String(pickupLocation).trim(),
-    pickupDate,
-    pickupTime,
-    dropoffDate,
-    dropoffTime,
-    days,
-    total,
-    whatsappMessage: message,
-    whatsappStatus,
-    whatsappResponse,
-    whatsappError,
-  });
+  booking.whatsappStatus = whatsappStatus;
+  booking.whatsappResponse = whatsappResponse;
+  booking.whatsappError = whatsappError;
+  await booking.save();
 
   res.status(201).json({
     status: 'success',
-    message: whatsappStatus === 'sent' ? 'Booking confirmed and WhatsApp message sent.' : 'Booking saved but WhatsApp message failed.',
+    message:
+      whatsappStatus === 'sent'
+        ? 'Booking confirmed and WhatsApp message sent.'
+        : 'Booking saved and vehicle reserved, but WhatsApp message failed.',
     booking,
+    vehicle: reservedVehicle,
+  });
+});
+
+exports.deleteRentalBooking = catchAsync(async (req, res, next) => {
+  const booking = await RentalBooking.findByIdAndDelete(req.params.id);
+
+  if (!booking) {
+    return next(new AppError('Booking not found.', 404));
+  }
+
+  const releaseFilter = [{ reservedBookingId: booking._id }];
+  if (booking.vehicleId) releaseFilter.push({ slug: booking.vehicleId, reservedBookingId: null });
+  const released = await RentalVehicle.updateMany(
+    { $or: releaseFilter },
+    { $set: { isReserved: false, status: 'available', reservedBookingId: null, reservedAt: null } }
+  );
+
+  res.status(200).json({
+    status: 'success',
+    message: 'Booking deleted and vehicle released.',
+    booking,
+    releasedVehicles: released.modifiedCount,
   });
 });

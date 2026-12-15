@@ -280,7 +280,7 @@ function Field({ label, icon, required, error, children, htmlFor }) {
 }
 
 export default function BookingModal(props) {
-  const { isOpen = true, onClose } = props;
+  const { isOpen = true, onClose, onBooked } = props;
   const ctx = normalize(props);
 
   const [form, setForm] = useState({ name: '', phone: '', cnic: '', notes: '' });
@@ -358,22 +358,29 @@ export default function BookingModal(props) {
           cnic: form.cnic.trim(),
           notes: form.notes.trim(),
           carName: legacy.car.title || legacy.car.name,
+          vehicleId: legacy.car.id,
+          vehicleTitle: legacy.car.title || legacy.car.name,
+          color: legacy.car.color,
+          image: legacy.car.image,
+          bookingType: legacy.mode,
           bookingMode: legacy.mode,
           pickupLocation: legacy.location?.address || '',
+          dropoffLocation: legacy.location?.address || '',
           pickupDate: legacy.pickup?.date ? new Date(legacy.pickup.date).toISOString() : '',
           pickupTime: legacy.pickup?.time || '',
           dropoffDate: legacy.dropoff?.date ? new Date(legacy.dropoff.date).toISOString() : '',
           dropoffTime: legacy.dropoff?.time || '',
           days: legacy.days,
           total: legacy.total,
+          totalPrice: legacy.total,
         };
         const { data } = await api.post('/rental-bookings', payload);
-        toast.success(data?.message || `Booking confirmed for ${legacy.car.name}`, {
-          description:
-            data?.booking?.whatsappStatus === 'sent'
-              ? "We'll contact you on WhatsApp shortly."
-              : 'Booking saved. WhatsApp notification could not be sent.',
-        });
+        onBooked?.(legacy.car, data);
+        if (data?.booking?.whatsappStatus === 'sent') {
+          toast.success('Booking confirmed! WhatsApp message sent & vehicle marked as Reserved.');
+        } else {
+          toast.success('Booking confirmed! Vehicle marked as Reserved. WhatsApp message could not be sent.');
+        }
       } else {
         toast.success('Booking details submitted');
       }

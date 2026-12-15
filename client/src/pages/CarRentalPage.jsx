@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CarFront, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
+import api from '../utils/axios';
 import LocationPickerModal from '../components/rentals/LocationPickerModal';
 import PickupLocationInput from '../components/rentals/PickupLocationInput';
 import DateTimePicker from '../components/rentals/DateTimePicker';
@@ -62,7 +63,41 @@ export default function CarRentalPage() {
 
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [reservedMap, setReservedMap] = useState({});
   const resultsRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get('/rental-vehicles')
+      .then(({ data }) => {
+        if (cancelled) return;
+        const map = {};
+        (data.vehicles || []).forEach((v) => {
+          if (v.isReserved || v.status === 'reserved') {
+            const key = v.slug || v.id || v.name;
+            if (key) map[key] = v;
+          }
+        });
+        setReservedMap(map);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const cars = useMemo(
+    () =>
+      RENTAL_CARS.map((car) =>
+        reservedMap[car.id] ? { ...car, isReserved: true, status: 'reserved' } : car
+      ),
+    [reservedMap]
+  );
+
+  const handleBooked = (car) => {
+    setReservedMap((prev) => ({ ...prev, [car.id]: { slug: car.id, isReserved: true, status: 'reserved' } }));
+  };
 
   const days = Math.max(
     1,
@@ -71,7 +106,7 @@ export default function CarRentalPage() {
 
   const filteredCars = useMemo(() => {
     const search = filters.search.trim().toLowerCase();
-    return RENTAL_CARS.filter((car) => {
+    return cars.filter((car) => {
       if (search && !`${car.name} ${car.make} ${car.year} ${car.type}`.toLowerCase().includes(search)) {
         return false;
       }
@@ -88,7 +123,7 @@ export default function CarRentalPage() {
       if (rate < filters.priceMin || rate > filters.priceMax) return false;
       return true;
     });
-  }, [filters]);
+  }, [filters, cars]);
 
   const handlePickupChange = (date, time) => {
     setPickup({ date, time });
@@ -295,6 +330,7 @@ export default function CarRentalPage() {
           pickup={pickup}
           dropoff={dropoff}
           days={days}
+          onBooked={handleBooked}
           onClose={() => setBooking(null)}
         />
       )}
