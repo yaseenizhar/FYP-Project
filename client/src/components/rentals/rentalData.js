@@ -4,6 +4,11 @@ export const BOOKING_TYPES = ['Self Drive', 'With Driver', 'Out of City / Chauff
 export const TRANSMISSIONS = ['Automatic', 'Manual'];
 export const COLORS = ['Black', 'White'];
 
+export const RENTAL_STATUSES = [
+  { value: 'available', label: 'Available', dot: 'bg-emerald-500', ring: 'border-emerald-600' },
+  { value: 'booked', label: 'Booked', dot: 'bg-[#b91c1c]', ring: 'border-[#b91c1c]' },
+];
+
 export const PRICE_MIN = 0;
 export const PRICE_MAX = 25000;
 

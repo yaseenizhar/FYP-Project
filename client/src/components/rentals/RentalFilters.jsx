@@ -1,5 +1,5 @@
 import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { COLORS, MAKES, PRICE_MAX, PRICE_MIN, TRANSMISSIONS, VEHICLE_TYPES } from './rentalData';
+import { COLORS, MAKES, PRICE_MAX, PRICE_MIN, RENTAL_STATUSES, TRANSMISSIONS, VEHICLE_TYPES } from './rentalData';
 
 const checkboxClass =
   'h-4 w-4 rounded border-slate-300 text-amber-500 accent-amber-500 focus:ring-amber-400';
@@ -82,6 +82,42 @@ function FilterContent({ filters, onChange, counts, onClear }) {
             count={counts.colors?.[color] || 0}
           />
         ))}
+      </FilterGroup>
+
+      <FilterGroup title="Rental Status">
+        {RENTAL_STATUSES.map((option) => {
+          const active = filters.status === option.value;
+          return (
+            <label
+              key={option.value}
+              className="flex cursor-pointer items-center justify-between rounded-md px-1 py-0.5 text-[12.5px] text-slate-700 hover:text-slate-900"
+            >
+              <span className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="rental-status"
+                  checked={active}
+                  onChange={() => set({ status: active ? '' : option.value })}
+                  className="sr-only"
+                />
+                <span
+                  className={`flex h-4 w-4 items-center justify-center rounded-full border ${
+                    active ? option.ring : 'border-slate-300'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {active && <span className={`h-2 w-2 rounded-full ${option.dot}`} />}
+                </span>
+                {option.label}
+              </span>
+              {typeof counts.statuses?.[option.value] === 'number' && (
+                <span className="rounded-full bg-slate-100 px-1.5 text-[10.5px] font-semibold text-slate-500">
+                  {counts.statuses[option.value]}
+                </span>
+              )}
+            </label>
+          );
+        })}
       </FilterGroup>
 
       <div className="space-y-3">

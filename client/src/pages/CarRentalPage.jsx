@@ -26,10 +26,13 @@ const EMPTY_FILTERS = {
   makes: [],
   transmission: [],
   colors: [],
+  status: '',
   priceMin: PRICE_MIN,
   priceMax: PRICE_MAX,
   bookingType: 'Self Drive',
 };
+
+const isBooked = (car) => Boolean(car.isReserved) || car.status === 'reserved';
 
 function combine(date, time) {
   const d = new Date(date);
@@ -99,6 +102,17 @@ export default function CarRentalPage() {
     setReservedMap((prev) => ({ ...prev, [car.id]: { slug: car.id, isReserved: true, status: 'reserved' } }));
   };
 
+  const counts = useMemo(
+    () => ({
+      ...COUNTS,
+      statuses: {
+        available: cars.filter((car) => !isBooked(car)).length,
+        booked: cars.filter((car) => isBooked(car)).length,
+      },
+    }),
+    [cars]
+  );
+
   const days = Math.max(
     1,
     Math.ceil((combine(dropoff.date, dropoff.time) - combine(pickup.date, pickup.time)) / 86400000)
@@ -118,6 +132,8 @@ export default function CarRentalPage() {
         const selectedColors = filters.colors.map((c) => c.trim().toLowerCase());
         if (!selectedColors.includes(carColor)) return false;
       }
+      if (filters.status === 'available' && isBooked(car)) return false;
+      if (filters.status === 'booked' && !isBooked(car)) return false;
       if (filters.bookingType === 'Out of City / Chauffeur' && !car.chauffeur) return false;
       const rate = rateFor(car, filters.bookingType);
       if (rate < filters.priceMin || rate > filters.priceMax) return false;
@@ -270,7 +286,7 @@ export default function CarRentalPage() {
               <RentalFilters
                 filters={filters}
                 onChange={setFilters}
-                counts={COUNTS}
+                counts={counts}
                 onClear={clearFilters}
                 mobileOpen={mobileFiltersOpen}
                 onClose={() => setMobileFiltersOpen(false)}
