@@ -19,6 +19,8 @@ const rentalVehicleSchema = new mongoose.Schema(
     fuel: { type: String, trim: true },
     color: { type: String, trim: true },
     availableColors: [{ type: String, trim: true }],
+    condition: { type: String, enum: ['New', 'Used'], trim: true },
+    isNew: { type: Boolean },
     image: { type: String, trim: true },
     images: { type: [String], default: [] },
     selfDriveRate: { type: Number },

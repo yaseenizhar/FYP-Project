@@ -1,5 +1,5 @@
 export const VEHICLE_TYPES = ['Sedan', 'SUV', 'Hatchback', 'Luxury', 'Van / Hiace'];
-export const MAKES = ['Toyota', 'Honda', 'Suzuki', 'Kia', 'Hyundai'];
+export const MAKES = ['Toyota', 'Honda', 'Suzuki', 'Kia'];
 export const BOOKING_TYPES = ['Self Drive', 'With Driver', 'Out of City / Chauffeur'];
 export const TRANSMISSIONS = ['Automatic', 'Manual'];
 export const COLORS = ['Black', 'White'];
@@ -8,6 +8,16 @@ export const RENTAL_STATUSES = [
   { value: 'available', label: 'Available', dot: 'bg-emerald-500', ring: 'border-emerald-600' },
   { value: 'booked', label: 'Booked', dot: 'bg-[#b91c1c]', ring: 'border-[#b91c1c]' },
 ];
+
+export const CONDITIONS = ['All', 'Used', 'New'];
+
+export function conditionOf(car) {
+  if (car?.condition) return car.condition;
+  if (typeof car?.isNew === 'boolean') return car.isNew ? 'New' : 'Used';
+  const year = Number(car?.year);
+  if (!year) return 'Used';
+  return year >= new Date().getFullYear() - 1 ? 'New' : 'Used';
+}
 
 export const PRICE_MIN = 0;
 export const PRICE_MAX = 25000;

@@ -1,5 +1,8 @@
-import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { COLORS, MAKES, PRICE_MAX, PRICE_MIN, RENTAL_STATUSES, TRANSMISSIONS, VEHICLE_TYPES } from './rentalData';
+import { useState } from 'react';
+import { ChevronDown, ChevronUp, Search, SlidersHorizontal, X } from 'lucide-react';
+import { COLORS, CONDITIONS, MAKES, PRICE_MAX, PRICE_MIN, RENTAL_STATUSES, TRANSMISSIONS, VEHICLE_TYPES } from './rentalData';
+import BrandLogo from './BrandLogo';
+import { VehicleTypeIcon, TransmissionIcon } from './rentalFilterIcons';
 
 const checkboxClass =
   'h-4 w-4 rounded border-slate-300 text-amber-500 accent-amber-500 focus:ring-amber-400';
@@ -39,15 +42,31 @@ function FilterContent({ filters, onChange, counts, onClear }) {
       </div>
 
       <FilterGroup title="Vehicle Type">
-        {VEHICLE_TYPES.map((type) => (
-          <CheckRow
-            key={type}
-            checked={filters.types.includes(type)}
-            onChange={() => set({ types: toggleValue(filters.types, type) })}
-            label={type}
-            count={counts[type] || 0}
-          />
-        ))}
+        <div className="grid grid-cols-2 gap-2">
+          {VEHICLE_TYPES.map((type) => {
+            const active = filters.types.includes(type);
+            return (
+              <button
+                key={type}
+                type="button"
+                onClick={() => set({ types: toggleValue(filters.types, type) })}
+                aria-pressed={active}
+                aria-label={`Filter by ${type}`}
+                title={type}
+                className={`relative flex h-14 items-center justify-center rounded-lg border transition-colors ${
+                  active
+                    ? 'border-amber-400 bg-amber-50 text-amber-700'
+                    : 'border-slate-200 bg-white text-slate-500 hover:border-amber-300 hover:text-amber-600'
+                }`}
+              >
+                <VehicleTypeIcon type={type} />
+                <span className="absolute right-1 top-1 rounded-full bg-slate-100 px-1 text-[9px] font-semibold text-slate-500">
+                  {counts[type] || 0}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </FilterGroup>
 
       <FilterGroup title="Make / Brand">
@@ -57,19 +76,35 @@ function FilterContent({ filters, onChange, counts, onClear }) {
             checked={filters.makes.includes(make)}
             onChange={() => set({ makes: toggleValue(filters.makes, make) })}
             label={make}
+            icon={<BrandLogo brand={make} />}
           />
         ))}
       </FilterGroup>
 
       <FilterGroup title="Transmission">
-        {TRANSMISSIONS.map((transmission) => (
-          <CheckRow
-            key={transmission}
-            checked={filters.transmission.includes(transmission)}
-            onChange={() => set({ transmission: toggleValue(filters.transmission, transmission) })}
-            label={transmission}
-          />
-        ))}
+        <div className="flex flex-wrap items-center gap-2">
+          {TRANSMISSIONS.map((transmission) => {
+            const active = filters.transmission.includes(transmission);
+            return (
+              <button
+                key={transmission}
+                type="button"
+                onClick={() => set({ transmission: toggleValue(filters.transmission, transmission) })}
+                aria-pressed={active}
+                aria-label={`${transmission} transmission`}
+                title={`${transmission} transmission`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
+                  active
+                    ? 'border-amber-400 bg-amber-50 text-amber-700'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-amber-300 hover:text-amber-600'
+                }`}
+              >
+                <TransmissionIcon type={transmission} />
+                {transmission}
+              </button>
+            );
+          })}
+        </div>
       </FilterGroup>
 
       <FilterGroup title="Color">
@@ -119,6 +154,29 @@ function FilterContent({ filters, onChange, counts, onClear }) {
           );
         })}
       </FilterGroup>
+
+      <CollapsibleGroup title="Condition">
+        <div className="flex flex-wrap items-center gap-2">
+          {CONDITIONS.map((condition) => {
+            const active = (filters.condition || 'All') === condition;
+            return (
+              <button
+                key={condition}
+                type="button"
+                onClick={() => set({ condition: active && condition !== 'All' ? 'All' : condition })}
+                aria-pressed={active}
+                className={`rounded-full px-3.5 py-1 text-xs font-medium transition sm:text-sm ${
+                  active
+                    ? 'bg-[#f59e0b] text-white'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-600'
+                }`}
+              >
+                {condition}
+              </button>
+            );
+          })}
+        </div>
+      </CollapsibleGroup>
 
       <div className="space-y-3">
         <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
@@ -210,11 +268,30 @@ function FilterGroup({ title, children }) {
   );
 }
 
-function CheckRow({ checked, onChange, label, count }) {
+function CollapsibleGroup({ title, children, defaultOpen = true }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="mb-1.5 flex w-full items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-slate-400 transition-colors hover:text-slate-600"
+      >
+        {title}
+        {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+      </button>
+      {open && <div className="space-y-1.5">{children}</div>}
+    </div>
+  );
+}
+
+function CheckRow({ checked, onChange, label, count, icon }) {
   return (
     <label className="flex cursor-pointer items-center justify-between rounded-md px-1 py-0.5 text-[12.5px] text-slate-700 hover:text-slate-900">
       <span className="flex items-center gap-2">
         <input type="checkbox" checked={checked} onChange={onChange} className={checkboxClass} />
+        {icon}
         {label}
       </span>
       {typeof count === 'number' && (

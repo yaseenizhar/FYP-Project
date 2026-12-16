@@ -16,6 +16,7 @@ import {
   PRICE_MIN,
   RENTAL_CARS,
   colorCounts,
+  conditionOf,
   rateFor,
   typeCounts,
 } from '../components/rentals/rentalData';
@@ -27,6 +28,7 @@ const EMPTY_FILTERS = {
   transmission: [],
   colors: [],
   status: '',
+  condition: 'All',
   priceMin: PRICE_MIN,
   priceMax: PRICE_MAX,
   bookingType: 'Self Drive',
@@ -66,7 +68,7 @@ export default function CarRentalPage() {
 
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [reservedMap, setReservedMap] = useState({});
+  const [vehicleState, setVehicleState] = useState({});
   const resultsRef = useRef(null);
 
   useEffect(() => {
@@ -77,12 +79,10 @@ export default function CarRentalPage() {
         if (cancelled) return;
         const map = {};
         (data.vehicles || []).forEach((v) => {
-          if (v.isReserved || v.status === 'reserved') {
-            const key = v.slug || v.id || v.name;
-            if (key) map[key] = v;
-          }
+          const key = v.slug || v.id || v.name;
+          if (key) map[key] = v;
         });
-        setReservedMap(map);
+        setVehicleState(map);
       })
       .catch(() => {});
     return () => {
@@ -92,14 +92,25 @@ export default function CarRentalPage() {
 
   const cars = useMemo(
     () =>
-      RENTAL_CARS.map((car) =>
-        reservedMap[car.id] ? { ...car, isReserved: true, status: 'reserved' } : car
-      ),
-    [reservedMap]
+      RENTAL_CARS.map((car) => {
+        const state = vehicleState[car.id];
+        if (!state) return car;
+        const reserved = Boolean(state.isReserved) || state.status === 'reserved';
+        return {
+          ...car,
+          ...(state.condition ? { condition: state.condition } : {}),
+          isReserved: reserved,
+          status: reserved ? 'reserved' : 'available',
+        };
+      }),
+    [vehicleState]
   );
 
   const handleBooked = (car) => {
-    setReservedMap((prev) => ({ ...prev, [car.id]: { slug: car.id, isReserved: true, status: 'reserved' } }));
+    setVehicleState((prev) => ({
+      ...prev,
+      [car.id]: { ...(prev[car.id] || {}), slug: car.id, isReserved: true, status: 'reserved' },
+    }));
   };
 
   const counts = useMemo(
@@ -134,6 +145,7 @@ export default function CarRentalPage() {
       }
       if (filters.status === 'available' && isBooked(car)) return false;
       if (filters.status === 'booked' && !isBooked(car)) return false;
+      if (filters.condition && filters.condition !== 'All' && conditionOf(car) !== filters.condition) return false;
       if (filters.bookingType === 'Out of City / Chauffeur' && !car.chauffeur) return false;
       const rate = rateFor(car, filters.bookingType);
       if (rate < filters.priceMin || rate > filters.priceMax) return false;

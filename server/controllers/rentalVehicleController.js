@@ -60,7 +60,7 @@ exports.getRentalVehicles = catchAsync(async (req, res) => {
 
   const vehicles = await RentalVehicle.find({})
     .select(
-      'id slug name title color image images isReserved status reservedBookingId reservedAt selfDriveRate withDriverRate'
+      'id slug name title color image images isReserved status reservedBookingId reservedAt selfDriveRate withDriverRate condition isNew'
     )
     .lean();
 
