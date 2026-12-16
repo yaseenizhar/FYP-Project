@@ -10,6 +10,7 @@ import RentalFilters from '../components/rentals/RentalFilters';
 import RentalVehicleCard from '../components/rentals/RentalVehicleCard';
 import BookingModal from '../components/rentals/BookingModal';
 import TotalVehicleBadge from '../components/ui/TotalVehicleBadge';
+import PromoTrustBanner from '../components/ui/PromoTrustBanner';
 import {
   BOOKING_TYPES,
   PRICE_MAX,
@@ -278,6 +279,8 @@ export default function CarRentalPage() {
             </button>
           </div>
         </motion.div>
+
+        <PromoTrustBanner className="mt-6" />
 
         <section ref={resultsRef} className="mt-8 w-full">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

@@ -141,6 +141,7 @@ export const RENTAL_CARS = [
     transmission: 'Automatic',
     seats: 7,
     color: 'White',
+    imageBadge: 'Luxury 7-Seator',
     image: WIKI(
       '0/0e/Toyota_Fortuner_4x4_Legender_%28LTD%29_2022.jpg/1280px-Toyota_Fortuner_4x4_Legender_%28LTD%29_2022.jpg'
     ),
@@ -252,6 +253,7 @@ export const RENTAL_CARS = [
     transmission: 'Automatic',
     seats: 5,
     color: 'Black',
+    imageBadge: 'Luxury / Wedding Car',
     image: WIKI(
       '2/29/Mercedes-AMG_C_43_%28W206%29_1X7A0893.jpg/1280px-Mercedes-AMG_C_43_%28W206%29_1X7A0893.jpg'
     ),

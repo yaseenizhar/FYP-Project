@@ -6,6 +6,7 @@ import VehicleCard from '../../components/vehicles/VehicleCard';
 import FilterSidebar from '../../components/vehicles/FilterSidebar';
 import { VehicleCardSkeleton } from '../../components/ui/Skeleton';
 import TotalVehicleBadge from '../../components/ui/TotalVehicleBadge';
+import PromoTrustBanner from '../../components/ui/PromoTrustBanner';
 import useDebounce from '../../hooks/useDebounce';
 import { Car, SlidersHorizontal, ChevronDown } from 'lucide-react';
 
@@ -105,6 +106,7 @@ export default function ListingsPage() {
 
       {/* Body */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <PromoTrustBanner className="mb-6" />
         <div className="flex gap-6 items-start">
 
           {/* Sidebar */}

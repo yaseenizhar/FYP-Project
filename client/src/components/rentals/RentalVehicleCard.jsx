@@ -13,9 +13,26 @@ const COLOR_DOT = {
   Blue: 'bg-blue-600',
 };
 
+const normalize = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+const IMAGE_BADGES = {
+  'mercedes benz c200 amg': 'Luxury / Wedding Car',
+  'toyota fortuner legender': 'Luxury 7-Seator',
+};
+
+function imageBadgeFor(car) {
+  if (car.imageBadge || car.tag) return car.imageBadge || car.tag;
+  const key = normalize(car.name || car.title || car.model);
+  if (IMAGE_BADGES[key]) return IMAGE_BADGES[key];
+  if (key.includes('c200 amg')) return IMAGE_BADGES['mercedes benz c200 amg'];
+  if (key.includes('fortuner legender')) return IMAGE_BADGES['toyota fortuner legender'];
+  return null;
+}
+
 export default function RentalVehicleCard({ car, onBook }) {
   const [imgFailed, setImgFailed] = useState(false);
   const reserved = Boolean(car.isReserved) || car.status === 'reserved';
+  const imageBadge = imageBadgeFor(car);
 
   return (
     <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5">
@@ -27,6 +44,15 @@ export default function RentalVehicleCard({ car, onBook }) {
               <div className="flex items-center justify-center gap-0.5">🔒 Booked</div>
             </div>
           </div>
+        )}
+        {imageBadge && (
+          <span
+            className={`absolute z-10 inline-flex items-center rounded-full border border-slate-200/70 bg-white/95 px-3 py-1 text-[11px] font-semibold tracking-tight whitespace-nowrap text-slate-900 shadow-xs backdrop-blur-xs sm:text-xs ${
+              reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+            }`}
+          >
+            {imageBadge}
+          </span>
         )}
         {imgFailed ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-400">
