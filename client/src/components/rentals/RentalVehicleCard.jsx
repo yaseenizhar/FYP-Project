@@ -67,7 +67,7 @@ export default function RentalVehicleCard({ car, onBook }) {
     <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5">
       <div className="relative h-48 w-full overflow-hidden rounded-lg bg-slate-50 sm:h-52">
         {reserved && (
-          <div className="pointer-events-none absolute right-0 top-0 z-10 h-[100px] w-[100px] overflow-hidden" aria-hidden="true">
+          <div className="pointer-events-none absolute right-0 top-0 z-20 h-[100px] w-[100px] overflow-hidden" aria-hidden="true">
             <div className="absolute right-[-35px] top-[20px] w-[140px] rotate-45 bg-[#b91c1c] py-1 text-center text-[11px] font-bold uppercase leading-tight tracking-wide text-white shadow-md">
               <div>Reserved</div>
               <div className="flex items-center justify-center gap-0.5">🔒 Booked</div>
@@ -77,8 +77,8 @@ export default function RentalVehicleCard({ car, onBook }) {
         {imageBadge &&
           (imageBadge.icon === 'crown' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full bg-white/80 backdrop-blur-md border border-white/90 px-3 py-1 shadow-sm ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full bg-white/80 backdrop-blur-md border border-white/90 px-3 py-1 shadow-sm ${
+                'pointer-events-none top-3 left-3'
               }`}
             >
               <svg
@@ -99,8 +99,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'award' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full bg-[#fdb913] px-3 py-1 shadow-xs border border-[#eab308]/60 ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full bg-[#fdb913] px-3 py-1 shadow-xs border border-[#eab308]/60 ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{ backgroundColor: '#fdb913', display: 'inline-flex', alignItems: 'center' }}
             >
@@ -131,8 +131,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'van' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full bg-[#7c3aed] px-3 py-1 shadow-sm border border-[#8b5cf6]/50 ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full bg-[#7c3aed] px-3 py-1 shadow-sm border border-[#8b5cf6]/50 ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{ backgroundColor: '#7c3aed', display: 'inline-flex', alignItems: 'center' }}
             >
@@ -164,8 +164,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'star' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full bg-[#ef3b2d] px-3 py-1 shadow-sm border border-[#f87171]/40 ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full bg-[#ef3b2d] px-3 py-1 shadow-sm border border-[#f87171]/40 ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{ backgroundColor: '#ef3b2d', display: 'inline-flex', alignItems: 'center' }}
             >
@@ -193,8 +193,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'flame' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full px-3 py-1 shadow-sm ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full px-3 py-1 shadow-sm ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{
                 background: 'linear-gradient(90deg, #ef2323 0%, #e11d48 100%)',
@@ -228,8 +228,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'fuel' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full bg-[#139a5b] px-3 py-1 shadow-sm border border-[#10b981]/40 ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full bg-[#139a5b] px-3 py-1 shadow-sm border border-[#10b981]/40 ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{ backgroundColor: '#139a5b', display: 'inline-flex', alignItems: 'center' }}
             >
@@ -259,8 +259,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'suv' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full bg-[#1d5be6] px-3 py-1 shadow-sm border border-[#3b82f6]/40 ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full bg-[#1d5be6] px-3 py-1 shadow-sm border border-[#3b82f6]/40 ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{ backgroundColor: '#1d5be6', display: 'inline-flex', alignItems: 'center' }}
             >
@@ -291,8 +291,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'bag' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full bg-[#0d9478] px-3 py-1 shadow-sm border border-[#14b8a6]/40 ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full bg-[#0d9478] px-3 py-1 shadow-sm border border-[#14b8a6]/40 ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{ backgroundColor: '#0d9478', display: 'inline-flex', alignItems: 'center' }}
             >
@@ -322,8 +322,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'medal' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full bg-[#e08205] px-3 py-1 shadow-sm border border-[#f59e0b]/40 ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full bg-[#e08205] px-3 py-1 shadow-sm border border-[#f59e0b]/40 ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{ backgroundColor: '#e08205', display: 'inline-flex', alignItems: 'center' }}
             >
@@ -354,8 +354,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'clover' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full bg-[#079663] px-3 py-1 shadow-sm border border-[#10b981]/40 ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full bg-[#079663] px-3 py-1 shadow-sm border border-[#10b981]/40 ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{ backgroundColor: '#079663', display: 'inline-flex', alignItems: 'center' }}
             >
@@ -400,8 +400,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'bolt' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full bg-[#ef3e36] px-3 py-1 shadow-sm border border-[#f87171]/40 ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full bg-[#ef3e36] px-3 py-1 shadow-sm border border-[#f87171]/40 ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{ backgroundColor: '#ef3e36', display: 'inline-flex', alignItems: 'center' }}
             >
@@ -429,8 +429,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'diamond' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full bg-[#27278a] px-3 py-1 shadow-sm border border-[#4338ca]/40 ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full bg-[#27278a] px-3 py-1 shadow-sm border border-[#4338ca]/40 ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{ backgroundColor: '#27278a', display: 'inline-flex', alignItems: 'center' }}
             >
@@ -460,8 +460,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'sparkles' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full px-3 py-1 shadow-sm ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full px-3 py-1 shadow-sm ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{
                 background: 'linear-gradient(90deg, #f97316 0%, #ef2b36 60%, #e11d48 100%)',
@@ -491,8 +491,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : imageBadge.icon === 'boltSolid' ? (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full bg-[#ef2b2b] px-3 py-1 shadow-sm border border-[#f87171]/40 ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full bg-[#ef2b2b] px-3 py-1 shadow-sm border border-[#f87171]/40 ${
+                'pointer-events-none top-3 left-3'
               }`}
               style={{ backgroundColor: '#ef2b2b', display: 'inline-flex', alignItems: 'center' }}
             >
@@ -516,8 +516,8 @@ export default function RentalVehicleCard({ car, onBook }) {
             </span>
           ) : (
             <span
-              className={`absolute z-10 inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/95 px-3 py-1 shadow-xs backdrop-blur-xs ${
-                reserved ? 'bottom-3 left-3' : 'top-3 left-3'
+              className={`absolute z-30 inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/95 px-3 py-1 shadow-xs backdrop-blur-xs ${
+                'pointer-events-none top-3 left-3'
               }`}
             >
               <span className="whitespace-nowrap text-[11px] font-semibold leading-none text-slate-800 sm:text-xs">
