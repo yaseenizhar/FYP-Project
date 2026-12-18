@@ -20,7 +20,7 @@ function sameDay(a, b) {
     a.getDate() === b.getDate();
 }
 
-export default function DateTimePicker({ label, value, time, onChange, minDate, align = 'left' }) {
+export default function DateTimePicker({ label, value, time, onChange, minDate, align = 'left', variant = 'default', placeholder = 'Select' }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(() => {
     const base = value || new Date();
@@ -59,14 +59,31 @@ export default function DateTimePicker({ label, value, time, onChange, minDate, 
     ? value.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
     : 'Select date';
 
+  const shortDate = value
+    ? value.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+    : placeholder;
+
+  const toggleOpen = () => {
+    if (!open && value) setView(new Date(value.getFullYear(), value.getMonth(), 1));
+    setOpen((o) => !o);
+  };
+
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className={`relative ${variant === 'inline' ? 'min-w-0' : ''}`}>
+      {variant === 'inline' ? (
+        <button
+          type="button"
+          onClick={toggleOpen}
+          aria-label={label || placeholder}
+          className={`inline-flex min-w-0 items-center gap-1 rounded-md px-1 py-0.5 text-[12.5px] font-semibold text-[#1e293b] transition-colors hover:bg-amber-50 ${open ? 'bg-amber-50' : ''}`}
+        >
+          <span className="truncate">{shortDate}</span>
+          <span className="shrink-0 text-[10px] font-medium text-[#94a3b8]">{time || '--:--'}</span>
+        </button>
+      ) : (
       <button
         type="button"
-        onClick={() => {
-          if (!open && value) setView(new Date(value.getFullYear(), value.getMonth(), 1));
-          setOpen((o) => !o);
-        }}
+        onClick={toggleOpen}
         className={`flex h-full w-full min-h-[52px] flex-col items-start justify-center gap-0.5 rounded-lg border bg-white px-3 py-2 text-left transition-colors hover:border-amber-400 ${
           open ? 'border-amber-500 ring-1 ring-amber-500/20' : 'border-slate-200'
         }`}
@@ -80,6 +97,7 @@ export default function DateTimePicker({ label, value, time, onChange, minDate, 
           {time || '--:--'}
         </span>
       </button>
+      )}
 
       {open && (
         <div className={`absolute top-[calc(100%+8px)] z-[70] w-[300px] rounded-2xl border border-neutral-100 bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.18)] ${align === 'right' ? 'right-0' : 'left-0'}`}>

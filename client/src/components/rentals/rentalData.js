@@ -1,6 +1,7 @@
 export const VEHICLE_TYPES = ['Sedan', 'SUV', 'Hatchback', 'Luxury', 'Van / Hiace'];
 export const MAKES = ['Toyota', 'Honda', 'Suzuki', 'Kia'];
 export const BOOKING_TYPES = ['Self Drive', 'With Driver', 'Out of City / Chauffeur'];
+export const RENTAL_TYPES = ['Daily', 'Weekly', 'Monthly', 'Wedding / Event'];
 export const TRANSMISSIONS = ['Automatic', 'Manual'];
 export const COLORS = ['Black', 'White'];
 
