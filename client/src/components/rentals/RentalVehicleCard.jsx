@@ -67,8 +67,8 @@ export default function RentalVehicleCard({ car, onBook }) {
     <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5">
       <div className="relative h-48 w-full overflow-hidden rounded-lg bg-slate-50 sm:h-52">
         {reserved && (
-          <div className="pointer-events-none absolute left-0 top-0 z-10 h-[100px] w-[100px] overflow-hidden" aria-hidden="true">
-            <div className="absolute left-[-35px] top-[20px] w-[140px] -rotate-45 bg-[#b91c1c] py-1 text-center text-[11px] font-bold uppercase leading-tight tracking-wide text-white shadow-md">
+          <div className="pointer-events-none absolute right-0 top-0 z-10 h-[100px] w-[100px] overflow-hidden" aria-hidden="true">
+            <div className="absolute right-[-35px] top-[20px] w-[140px] rotate-45 bg-[#b91c1c] py-1 text-center text-[11px] font-bold uppercase leading-tight tracking-wide text-white shadow-md">
               <div>Reserved</div>
               <div className="flex items-center justify-center gap-0.5">🔒 Booked</div>
             </div>
