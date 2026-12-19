@@ -20,7 +20,6 @@ import {
   colorCounts,
   conditionOf,
   rateFor,
-  typeCounts,
 } from '../components/rentals/rentalData';
 
 const EMPTY_FILTERS = {
@@ -50,7 +49,7 @@ function combine(date, time) {
   return d;
 }
 
-const COUNTS = { ...typeCounts(RENTAL_CARS), colors: colorCounts(RENTAL_CARS) };
+const COUNTS = { colors: colorCounts(RENTAL_CARS) };
 
 export default function CarRentalPage() {
   const today = useMemo(() => {
@@ -449,6 +448,37 @@ export default function CarRentalPage() {
                   </div>
              
                 </>
+              ) : filters.status === 'booked' ? (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white px-6 py-14 text-center">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#fff3e0]">
+                    <BookedEmptyIcon />
+                  </div>
+                  <h3 className="mt-4 text-lg font-bold text-[#1e293b] sm:text-xl">No booked vehicles right now</h3>
+                  <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-slate-500">
+                    All {counts.statuses.available} vehicles are currently available for rent. Switch to Available or reset filters to browse.
+                  </p>
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setFilters({ ...filters, status: 'available' })}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#ff9500] px-5 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#e68600]"
+                    >
+                      Show Available ({counts.statuses.available})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearFilters}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-[13px] font-semibold text-slate-700 transition-colors hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700"
+                    >
+                      <ResetFiltersIcon /> Reset Filters
+                    </button>
+                  </div>
+                  <div className="mt-6 flex items-center gap-3 text-[11px] font-medium text-slate-400">
+                    <span className="h-px w-10 bg-slate-200" aria-hidden="true" />
+                    Or explore popular vehicles available to rent now
+                    <span className="h-px w-10 bg-slate-200" aria-hidden="true" />
+                  </div>
+                </div>
               ) : (
                 <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white px-6 py-16 text-center">
                   <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
@@ -661,6 +691,49 @@ function CrownChipIcon() {
     <svg {...chipSvg}>
       <path d="M4 7.5 8 11l4-6 4 6 4-3.5-1.5 9h-13L4 7.5z" />
       <path d="M6.5 19.5h11" />
+    </svg>
+  );
+}
+
+function BookedEmptyIcon() {
+  return (
+    <svg
+      width="34"
+      height="34"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#ff9500"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 15.5v-2.4c0-.6.4-1.1 1-1.3l2-.7 1.8-2.3c.4-.5 1-.8 1.7-.8h4.2" />
+      <path d="M3.5 15.5h13" />
+      <circle cx="7.5" cy="15.5" r="1.7" />
+      <circle cx="16.5" cy="15.5" r="1.7" />
+      <circle cx="18" cy="6.8" r="4.3" fill="#fff3e0" stroke="#ea8c00" />
+      <path d="M18 4.6v2.4l1.6 1" stroke="#ea8c00" />
+    </svg>
+  );
+}
+
+function ResetFiltersIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="shrink-0"
+      aria-hidden="true"
+    >
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5" />
     </svg>
   );
 }

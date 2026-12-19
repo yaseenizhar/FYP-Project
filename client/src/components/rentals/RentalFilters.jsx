@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Search, SlidersHorizontal, X } from 'lucide-react';
-import { COLORS, CONDITIONS, MAKES, PRICE_MAX, PRICE_MIN, RENTAL_STATUSES, TRANSMISSIONS, VEHICLE_TYPES } from './rentalData';
+import { COLORS, CONDITIONS, MAKES, PRICE_MAX, PRICE_MIN, RENTAL_STATUSES, TRANSMISSIONS } from './rentalData';
 import BrandLogo from './BrandLogo';
-import { VehicleTypeIcon, TransmissionIcon } from './rentalFilterIcons';
+import { TransmissionIcon } from './rentalFilterIcons';
 
 const checkboxClass =
   'h-4 w-4 rounded border-slate-300 text-amber-500 accent-amber-500 focus:ring-amber-400';
@@ -40,34 +40,6 @@ function FilterContent({ filters, onChange, counts, onClear }) {
           )}
         </div>
       </div>
-
-      <FilterGroup title="Vehicle Type">
-        <div className="grid grid-cols-2 gap-2">
-          {VEHICLE_TYPES.map((type) => {
-            const active = filters.types.includes(type);
-            return (
-              <button
-                key={type}
-                type="button"
-                onClick={() => set({ types: toggleValue(filters.types, type) })}
-                aria-pressed={active}
-                aria-label={`Filter by ${type}`}
-                title={type}
-                className={`relative flex h-14 items-center justify-center rounded-lg border transition-colors ${
-                  active
-                    ? 'border-amber-400 bg-amber-50 text-amber-700'
-                    : 'border-slate-200 bg-white text-slate-500 hover:border-amber-300 hover:text-amber-600'
-                }`}
-              >
-                <VehicleTypeIcon type={type} />
-                <span className="absolute right-1 top-1 rounded-full bg-slate-100 px-1 text-[9px] font-semibold text-slate-500">
-                  {counts[type] || 0}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </FilterGroup>
 
       <FilterGroup title="Make / Brand">
         {MAKES.map((make) => (

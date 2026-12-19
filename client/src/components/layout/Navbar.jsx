@@ -62,7 +62,10 @@ export default function Navbar() {
   };
 
   const DARK_HEADER_ROUTES = ['/', '/rentals', '/vehicles'];
-  const isHome = DARK_HEADER_ROUTES.includes(location.pathname);
+  const pathname = location.pathname.length > 1 ? location.pathname.replace(/\/+$/, '') : location.pathname;
+  const isHome = DARK_HEADER_ROUTES.some((route) =>
+    route === '/' ? pathname === '/' : pathname === route || pathname.startsWith(`${route}/`)
+  );
   const isSeller = isAuthenticated && user?.role?.toLowerCase() === 'seller';
   const isBuyer = isAuthenticated && user?.role?.toLowerCase() === 'buyer';
 
