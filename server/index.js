@@ -81,6 +81,18 @@ app.use('/', testRoutes);
 const colors = require('colors');
 
 
+
+if (process.env.NODE_ENV === 'production') {
+  const path = require('path');
+  const clientPath = path.join(__dirname, '../client/dist');
+  app.use(express.static(clientPath));
+  app.get('/*splat', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) return next();
+    res.sendFile(path.join(clientPath, 'index.html'));
+  });
+}
+
+
 app.all('/{*splat}', (req, res, next) => next(new AppError(`Route ${req.originalUrl} not found.`, 404)));
 app.use(errorHandler);
 
