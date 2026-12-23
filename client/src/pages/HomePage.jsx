@@ -5,6 +5,30 @@ import { Search, Shield, Zap, Users, ArrowRight, Star } from 'lucide-react';
 import { MAKES, CITIES } from '../utils/formatters';
 import bmwLogo from '../assets/bmw-logo.svg';
 
+const TESTIMONIALS = [
+  {
+    name: 'Raza K.',
+    city: 'Lahore',
+    initials: 'RK',
+    avatar: '/images/reviews/raza-k.jpg',
+    quote: 'I rented a car for my trip and the process was super smooth, on-time delivery and great rates. Best marketplace in Pakistan!',
+  },
+  {
+    name: 'Ayesha M.',
+    city: 'Karachi',
+    initials: 'AM',
+    avatar: '/images/reviews/ayesha-m.jpg',
+    quote: 'Found a genuine buyer for my car within 3 days without any commission. Extremely transparent and easy to use platform.',
+  },
+  {
+    name: 'Hamza K.',
+    city: 'Islamabad',
+    initials: 'HK',
+    avatar: '/images/reviews/hamza-k.jpg',
+    quote: 'Great experience renting a vehicle. Inspected cars, verified sellers, and direct chat made it very safe for my family.',
+  },
+];
+
 const POPULAR_MAKES = ['Toyota', 'Honda', 'Suzuki', 'Kia', 'Hyundai'];
 const MAKES_BROWSE = [
   { name: 'Toyota', logo: 'https://cdn.simpleicons.org/toyota/EB0A1E' },
@@ -22,6 +46,11 @@ const MAKES_BROWSE = [
 export default function HomePage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState({ make: '', city: '', maxPrice: '' });
+  const [testimonialOffset, setTestimonialOffset] = useState(0);
+
+  const visibleTestimonials = TESTIMONIALS.map((_, i) => TESTIMONIALS[(i + testimonialOffset) % TESTIMONIALS.length]);
+  const nextTestimonial = () => setTestimonialOffset(o => (o + 1) % TESTIMONIALS.length);
+  const prevTestimonial = () => setTestimonialOffset(o => (o - 1 + TESTIMONIALS.length) % TESTIMONIALS.length);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -232,6 +261,63 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* ══ TESTIMONIALS ══ */}
+      <section className="bg-[#f8f9fb]" style={{ padding: '48px 0 64px' }}>
+        <div className="mx-auto w-full max-w-7xl px-6">
+          <h2 className="mb-5 text-xl font-bold text-[#111827] sm:text-2xl">What Pakistan&apos;s Drivers Say</h2>
+          <div className="relative grid grid-cols-1 gap-5 md:grid-cols-3">
+            {visibleTestimonials.map((t) => (
+              <article
+                key={t.name}
+                className="flex flex-col justify-between rounded-xl border border-[#e5e7eb] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <ReviewerAvatar name={t.name} initials={t.initials} src={t.avatar} />
+                      <div>
+                        <div className="text-sm font-bold leading-tight text-[#111827]">{t.name}</div>
+                        <div className="text-xs text-[#6b7280]">{t.city}</div>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-0.5" role="img" aria-label="Rated 5 out of 5 stars">
+                      {[0, 1, 2, 3, 4].map((i) => (
+                        <svg key={i} viewBox="0 0 20 20" fill="#f59e0b" className="h-3.5 w-3.5" aria-hidden="true">
+                          <path d="M10 1.6l2.47 5.01 5.53.8-4 3.9.94 5.51L10 14.22l-4.94 2.6.94-5.51-4-3.9 5.53-.8L10 1.6z" />
+                        </svg>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="mt-3.5 text-[13px] leading-relaxed text-[#374151]">&ldquo;{t.quote}&rdquo;</p>
+                </div>
+              </article>
+            ))}
+            {testimonialOffset > 0 && (
+              <button
+                type="button"
+                onClick={prevTestimonial}
+                aria-label="Previous testimonials"
+                className="absolute left-0 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-gray-200 bg-white shadow-sm transition hover:bg-gray-50"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 text-[#374151]" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 5l-7 7 7 7" />
+                </svg>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={nextTestimonial}
+              aria-label="Next testimonials"
+              className="absolute right-0 top-1/2 flex h-9 w-9 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full border border-gray-200 bg-white shadow-sm transition hover:bg-gray-50"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 text-[#374151]" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
 
       <style>{`
         @media (max-width: 640px) {
@@ -243,6 +329,30 @@ export default function HomePage() {
         }
       `}</style>
     </div>
+  );
+}
+
+function ReviewerAvatar({ name, initials, src }) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <span
+        aria-label={`${name} avatar`}
+        className="flex w-10 h-10 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-[#fff3e0] text-xs font-bold text-[#ea8c00]"
+      >
+        {initials}
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={`${name} avatar`}
+      className="w-10 h-10 rounded-full object-cover object-top shrink-0 border border-gray-200"
+      onError={() => setFailed(true)}
+    />
   );
 }
 

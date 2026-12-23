@@ -65,6 +65,8 @@ export default function Footer() {
             </div>
           </div>
 
+          
+
           {/* Link columns */}
           {cols.map((col) => (
             <div key={col.title}>
