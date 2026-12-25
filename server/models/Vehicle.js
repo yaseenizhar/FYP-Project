@@ -25,6 +25,8 @@ const vehicleSchema = new mongoose.Schema(
     source: { type: String, default: 'user', trim: true },
     sourceId: { type: String, trim: true },
     sourceUrl: { type: String, trim: true },
+    seedBatch: { type: String, trim: true },
+    engineCapacity: { type: String, trim: true },
     specs: { type: mongoose.Schema.Types.Mixed, default: {} },
     scrapedAt: { type: Date },
   },

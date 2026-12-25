@@ -8,7 +8,8 @@
     "dev": "nodemon index.js",
     "scrape:pakwheels": "node scripts/scrapePakWheels.js",
     "scrape:remaining": "node scripts/scrapePakWheels.js --brands=remaining",
-    "scrape:toyota": "node scripts/scrapePakWheels.js --brands=toyota"
+    "scrape:toyota": "node scripts/scrapePakWheels.js --brands=toyota",
+    "import:pakwheels": "node scripts/importFromPakWheels.js"
   },
   "keywords": [],
   "author": "",

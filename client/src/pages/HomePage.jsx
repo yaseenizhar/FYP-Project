@@ -43,6 +43,102 @@ const MAKES_BROWSE = [
   { name: 'Audi', logo: 'https://cdn.simpleicons.org/audi/BB0A30' },
 ];
 
+const CATEGORIES = [
+  { title: 'Sedan', subtitle: '3,420+ Cars', to: '/vehicles?bodyType=sedan', Icon: SedanIcon },
+  { title: 'SUV', subtitle: '1,650+ SUVs', to: '/vehicles?bodyType=suv', Icon: SuvIcon },
+  { title: 'Hatchback', subtitle: '1,250+ Cars', to: '/vehicles?bodyType=hatchback', Icon: HatchbackIcon },
+  { title: 'Hybrid & EV', subtitle: '2,240+ Cars', to: '/vehicles?fuelType=hybrid', Icon: EvIcon },
+  { title: 'Van / MPV', subtitle: '850+ Vans', to: '/vehicles?bodyType=van', Icon: VanIcon },
+];
+
+function CategoryIcon({ className, children }) {
+  return (
+    <svg
+      viewBox="0 0 64 48"
+      fill="none"
+      stroke="#0f172a"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      {children}
+    </svg>
+  );
+}
+
+function SedanIcon(props) {
+  return (
+    <CategoryIcon {...props}>
+      <path d="M4 35v-2.5l2.3-5.7a3 3 0 0 1 2.8-1.8h6.2l6-7a3.5 3.5 0 0 1 2.7-1.3h13.6a3.5 3.5 0 0 1 2.8 1.4l5.4 6.9h4.8a3 3 0 0 1 2.8 1.8L59 32.5V35" />
+      <path d="M4 35h7.5M21.5 35h21M52.5 35H59" />
+      <path d="M24 18.6h13.4l4 6.4H19.2l4.8-6.4z" />
+      <path d="M31 18.6V25" />
+      <circle cx="16.5" cy="35" r="5" />
+      <circle cx="47.5" cy="35" r="5" />
+    </CategoryIcon>
+  );
+}
+
+function SuvIcon(props) {
+  return (
+    <CategoryIcon {...props}>
+      <path d="M4 35v-6l2-4.2a3 3 0 0 1 2.8-1.8h4.3l2.7-7.5a3 3 0 0 1 2.8-1.9h22.8a3 3 0 0 1 2.8 1.9l2.7 7.5h4.3a3 3 0 0 1 2.8 1.8L60 29v6" />
+      <path d="M4 35h7.5M21.5 35h21M52.5 35H60" />
+      <path d="M19 15.5h26l2.2 7.5H16.8l2.2-7.5z" />
+      <path d="M27.5 15.5v7.5M36.5 15.5v7.5" />
+      <circle cx="16.5" cy="35" r="5" />
+      <circle cx="47.5" cy="35" r="5" />
+    </CategoryIcon>
+  );
+}
+
+function HatchbackIcon(props) {
+  return (
+    <CategoryIcon {...props}>
+      <path d="M7 35v-2.5l1.9-5.3a3 3 0 0 1 2.8-1.9h4.6l5.1-7a3.5 3.5 0 0 1 2.8-1.3h10.5a3.5 3.5 0 0 1 2.8 1.4l5.7 7.8h4.3a3 3 0 0 1 2.8 1.9L57 32.5V35" />
+      <path d="M7 35h4.7M21.3 35h20.4M51.7 35H57" />
+      <path d="M24.5 18.8h10l4.6 6.4H19.8l4.7-6.4z" />
+      <path d="M30 18.8v6.4" />
+      <circle cx="16.5" cy="35" r="4.8" />
+      <circle cx="46.5" cy="35" r="4.8" />
+    </CategoryIcon>
+  );
+}
+
+function EvIcon(props) {
+  return (
+    <CategoryIcon {...props}>
+      <path d="M4 35v-2.5l1.8-5.2a3 3 0 0 1 2.8-1.8h4.5l4.9-6.8a3.5 3.5 0 0 1 2.7-1.3h9.8a3.5 3.5 0 0 1 2.8 1.4l4.9 6.7h4.4a3 3 0 0 1 2.8 1.8L45 32.5V35" />
+      <path d="M4 35h4.5M18.5 35h17M44.5 35H48" />
+      <path d="M21 19h9.2l4 6.5H17l4-6.5z" />
+      <path d="M26 19v6.5" />
+      <circle cx="13.5" cy="35" r="4.5" />
+      <circle cx="39.5" cy="35" r="4.5" />
+      <path d="M52 5v3.5M58 5v3.5" />
+      <path d="M49.5 8.5h11v3a5.5 5.5 0 0 1-11 0v-3z" />
+      <path d="M55 17v3.5" />
+    </CategoryIcon>
+  );
+}
+
+function VanIcon(props) {
+  return (
+    <CategoryIcon {...props}>
+      <path d="M4 35V24a4 4 0 0 1 4-4h1.5l2.8-6.2A3 3 0 0 1 15 12h26a3 3 0 0 1 2.7 1.8l3.5 6.2H56a4 4 0 0 1 4 4v11" />
+      <path d="M4 35h7.5M21.5 35h21.5M53 35H60" />
+      <path d="M15 15.5h26l3.2 6.5H15v-6.5z" />
+      <path d="M24.5 15.5v19M34.5 15.5v19" />
+      <path d="M27.5 25.5h4" />
+      <circle cx="16.5" cy="35" r="5" />
+      <circle cx="16.5" cy="35" r="1.8" />
+      <circle cx="48" cy="35" r="5" />
+      <circle cx="48" cy="35" r="1.8" />
+    </CategoryIcon>
+  );
+}
+
 export default function HomePage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState({ make: '', city: '', maxPrice: '' });
@@ -157,6 +253,25 @@ export default function HomePage() {
                 <div style={{ fontSize: 24, fontWeight: 700, color: '#fff', fontFamily: 'Sora, sans-serif' }}>{v}</div>
                 <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{l}</div>
               </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-white">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
+          <h2 className="text-xl sm:text-2xl font-bold text-[#0f172a] mb-6">Browse by Category</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            {CATEGORIES.map(({ title, subtitle, to, Icon }) => (
+              <Link
+                key={title}
+                to={to}
+                className="bg-white border border-[#e5e7eb] rounded-xl px-4 py-6 flex flex-col items-center justify-center text-center shadow-[0_1px_2px_rgba(0,0,0,0.02)] hover:border-[#ff9500] hover:shadow-sm transition cursor-pointer"
+              >
+                <Icon className="w-11 h-11 mb-3" />
+                <span className="text-sm font-bold text-[#0f172a]">{title}</span>
+                <span className="text-xs text-[#64748b] mt-1">{subtitle}</span>
+              </Link>
             ))}
           </div>
         </div>
