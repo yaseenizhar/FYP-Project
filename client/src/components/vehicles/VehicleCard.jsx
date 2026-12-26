@@ -6,7 +6,7 @@ import api from '../../utils/axios';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-export default function VehicleCard({ vehicle, onFavoriteToggle }) {
+export default function VehicleCard({ vehicle, onFavoriteToggle, isVerifiedFeatured = false }) {
   const { isAuthenticated } = useSelector((s) => s.auth);
   const navigate = useNavigate();
   const [favorited, setFavorited] = useState(vehicle.isFavorited || false);
@@ -103,8 +103,16 @@ export default function VehicleCard({ vehicle, onFavoriteToggle }) {
       {/* Card body */}
       <div style={{ padding: '14px 16px 16px' }}>
         {/* Make + Model */}
-        <div style={{ fontSize: 11, fontWeight: 600, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 3 }}>
-          {vehicle.make} {vehicle.model}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11, fontWeight: 600, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 3 }}>
+          <span>{vehicle.make} {vehicle.model}</span>
+          {isVerifiedFeatured && (
+            <span className="text-[#10b981] text-xs font-semibold flex items-center gap-1" style={{ textTransform: 'none', letterSpacing: 0 }}>
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="#10b981" aria-hidden="true">
+                <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0Zm3.78 6.28-4.5 4.5a.75.75 0 0 1-1.06 0l-2-2a.75.75 0 1 1 1.06-1.06l1.47 1.47 3.97-3.97a.75.75 0 1 1 1.06 1.06Z" />
+              </svg>
+              Verified Listing
+            </span>
+          )}
         </div>
 
         {/* Title */}

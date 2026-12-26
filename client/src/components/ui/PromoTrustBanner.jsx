@@ -3,8 +3,14 @@ import { CheckCircle2, Sparkles, X } from 'lucide-react';
 
 const TRUST_POINTS = ['Inspected', 'Verified Seller', 'Warranty'];
 
-export default function PromoTrustBanner({ className = '' }) {
-  const [visible, setVisible] = useState(true);
+export default function PromoTrustBanner({ className = '', visible: controlledVisible, onDismiss }) {
+  const [internalVisible, setInternalVisible] = useState(true);
+  const visible = controlledVisible !== undefined ? controlledVisible : internalVisible;
+
+  const handleDismiss = () => {
+    setInternalVisible(false);
+    onDismiss?.();
+  };
 
   if (!visible) return null;
 
@@ -28,7 +34,7 @@ export default function PromoTrustBanner({ className = '' }) {
       </div>
       <button
         type="button"
-        onClick={() => setVisible(false)}
+        onClick={handleDismiss}
         aria-label="Dismiss banner"
         className="absolute right-3 top-3 text-slate-400 transition hover:text-slate-600"
       >

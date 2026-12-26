@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Search, Shield, Zap, Users, ArrowRight, Star } from 'lucide-react';
+import { Search, Shield, Zap, Users, ArrowRight, Star, Heart, BadgeCheck, Gauge, MapPin, Calendar, Settings2 } from 'lucide-react';
 import { MAKES, CITIES } from '../utils/formatters';
 import bmwLogo from '../assets/bmw-logo.svg';
 
@@ -41,6 +41,63 @@ const MAKES_BROWSE = [
   { name: 'BMW', logo: bmwLogo },
   { name: 'Mercedes-Benz', logo: 'https://upload.wikimedia.org/wikipedia/commons/9/90/Mercedes-Logo.svg' },
   { name: 'Audi', logo: 'https://cdn.simpleicons.org/audi/BB0A30' },
+];
+
+const FEATURED_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=600&q=80';
+
+const FEATURED_LISTINGS = [
+  {
+    _id: '6b2d82c3b36a1f391a2a22fb',
+    id: '6b2d82c3b36a1f391a2a22fb',
+    title: 'MG HS 2022 Trophy',
+    priceLabel: 'PKR 5,100,000',
+    year: 2022,
+    mileage: '44,167 km',
+    city: 'Karachi',
+    transmission: 'Automatic',
+    make: 'Other',
+    model: 'MG HS',
+    image: 'https://cache4.pakwheels.com/ad_pictures/1563/mg-hs-2-trophy-2022-156359327.webp',
+  },
+  {
+    _id: '6b2d81b7885bde59e7cba0e2',
+    id: '6b2d81b7885bde59e7cba0e2',
+    title: 'Toyota Corolla Altis Grande CVT-i 1.8',
+    priceLabel: 'PKR 5,995,000',
+    year: 2019,
+    mileage: '43,000 km',
+    city: 'Lahore',
+    transmission: 'Automatic',
+    make: 'Toyota',
+    model: 'Corolla',
+    image: 'https://cache4.pakwheels.com/ad_pictures/1557/toyota-corolla-altis-1-8-grande-automatic-2019-155741825.webp',
+  },
+  {
+    _id: '6b2d81be885bde59e7cba3d5',
+    id: '6b2d81be885bde59e7cba3d5',
+    title: 'Suzuki Alto 2023 VXR',
+    priceLabel: 'PKR 2,900,000',
+    year: 2023,
+    mileage: '54,000 km',
+    city: 'Peshawar',
+    transmission: 'Manual',
+    make: 'Suzuki',
+    model: 'Alto',
+    image: 'https://cache2.pakwheels.com/ad_pictures/1577/suzuki-alto-vxr-2-2023-157788743.webp',
+  },
+  {
+    _id: '6b2d81ca885bde59e7cba585',
+    id: '6b2d81ca885bde59e7cba585',
+    title: 'Hyundai Tucson AWD',
+    priceLabel: 'PKR 7,650,000',
+    year: 2022,
+    mileage: '24,000 km',
+    city: 'Rawalpindi',
+    transmission: 'Automatic',
+    make: 'Hyundai',
+    model: 'Tucson',
+    image: 'https://images.weserv.nl/?url=cache3.pakwheels.com%2Fad_pictures%2F1566%2Fhyundai-tucson-awd-a-t-ultimate-2021-156665812.webp&w=900&output=jpg&q=75&il',
+  },
 ];
 
 const CATEGORIES = [
@@ -143,6 +200,7 @@ export default function HomePage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState({ make: '', city: '', maxPrice: '' });
   const [testimonialOffset, setTestimonialOffset] = useState(0);
+  const [savedFeatured, setSavedFeatured] = useState({});
 
   const visibleTestimonials = TESTIMONIALS.map((_, i) => TESTIMONIALS[(i + testimonialOffset) % TESTIMONIALS.length]);
   const nextTestimonial = () => setTestimonialOffset(o => (o + 1) % TESTIMONIALS.length);
@@ -271,6 +329,85 @@ export default function HomePage() {
                 <Icon className="w-11 h-11 mb-3" />
                 <span className="text-sm font-bold text-[#0f172a]">{title}</span>
                 <span className="text-xs text-[#64748b] mt-1">{subtitle}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-white">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-0 pb-10">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <div className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#16a34a]">VERIFIED CARS</div>
+              <h2 className="text-xl sm:text-2xl font-bold text-[#0f172a]">Featured Verified Listings</h2>
+            </div>
+            <Link
+              to="/vehicles"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#f59e0b] transition hover:text-[#d97706] no-underline"
+            >
+              View All Listings <ArrowRight size={15} />
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {FEATURED_LISTINGS.map((car) => (
+              <Link
+                key={car.id}
+                to={`/vehicles?featured=${encodeURIComponent(car._id || car.id)}&featuredId=${encodeURIComponent(car._id || car.id)}&verifiedCarId=${encodeURIComponent(car._id || car.id)}&make=${encodeURIComponent(car.make)}&model=${encodeURIComponent(car.model)}&year=${car.year}`}
+                state={{ featuredCar: car, featuredId: car._id || car.id, verifiedCarId: car._id || car.id }}
+                className="group flex flex-col overflow-hidden rounded-xl border border-[#e5e7eb] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:-translate-y-0.5 hover:border-[#ff9500] hover:shadow-md no-underline"
+              >
+                <div className="relative h-44 w-full overflow-hidden bg-[#f1f5f9]">
+                  <img
+                    src={car.image}
+                    alt={car.title}
+                    loading="lazy"
+                    onError={(e) => {
+                      if (!e.currentTarget.src.includes('images.unsplash.com')) {
+                        e.currentTarget.src = FEATURED_FALLBACK_IMAGE;
+                      }
+                    }}
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                  />
+                  <div className="absolute left-2.5 top-2.5 flex items-center gap-0.5 rounded-lg bg-black/80 px-2 py-1" aria-label="Rated 5 out of 5 stars">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <Star key={i} size={11} fill="#f59e0b" color="#f59e0b" />
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-1 flex-col p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-sm font-bold leading-snug text-[#0f172a]">{car.title}</h3>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#dcfce7] px-2 py-0.5 text-[10px] font-semibold text-[#16a34a]">
+                      <BadgeCheck size={11} /> Verified
+                    </span>
+                  </div>
+                  <div className="mt-2 text-base font-bold text-[#f59e0b]">{car.priceLabel}</div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    <FeaturedChip icon={<Calendar size={11} />} label={String(car.year)} />
+                    <FeaturedChip icon={<Gauge size={11} />} label={car.mileage} />
+                    <FeaturedChip icon={<MapPin size={11} />} label={car.city} />
+                  </div>
+                  <div className="mt-auto flex items-center justify-between border-t border-[#f1f5f9] pt-3">
+                    <FeaturedChip icon={<Settings2 size={11} />} label={car.transmission} />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setSavedFeatured((prev) => ({ ...prev, [car.id]: !prev[car.id] }));
+                      }}
+                      aria-label={`Save ${car.title}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-[#e5e7eb] bg-white transition hover:border-[#ef4444] hover:bg-[#fff1f2]"
+                    >
+                      <Heart
+                        size={14}
+                        fill={savedFeatured[car.id] ? '#ef4444' : 'none'}
+                        color={savedFeatured[car.id] ? '#ef4444' : '#64748b'}
+                      />
+                    </button>
+                  </div>
+                </div>
               </Link>
             ))}
           </div>
@@ -444,6 +581,15 @@ export default function HomePage() {
         }
       `}</style>
     </div>
+  );
+}
+
+function FeaturedChip({ icon, label }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-[#e5e7eb] bg-[#f8fafc] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
+      <span className="text-[#94a3b8]">{icon}</span>
+      {label}
+    </span>
   );
 }
 
