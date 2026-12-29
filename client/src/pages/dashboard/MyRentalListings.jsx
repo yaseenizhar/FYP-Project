@@ -1,22 +1,31 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CalendarDays, CheckCircle, Clock, Pencil, Plus, Trash2, XCircle } from 'lucide-react';
+import { CalendarDays, Check, CheckCircle, Clock, Pencil, Plus, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../../utils/axios';
 import Modal from '../../components/ui/Modal';
 import Button from '../../components/ui/Button';
 import PostRentalModal from '../../components/rentals/PostRentalModal';
 import EditRentalModal from '../../components/rentals/EditRentalModal';
-import ColorPill from '../../components/rentals/ColorPill';
 import VehicleBadgePill from '../../components/rentals/VehicleBadgePill';
 import { getPrimaryBadge } from '../../components/rentals/vehicleBadges';
-import { formatPrice } from '../../utils/formatters';
 import { getRentalImage } from '../../utils/rentalImage';
 
 const STATUS_CFG = {
   available: { label: 'Available', bg: '#f0fdf4', color: '#16a34a', border: '#bbf7d0', icon: CheckCircle },
   reserved: { label: 'Reserved', bg: '#fffbeb', color: '#d97706', border: '#fde68a', icon: Clock },
   booked: { label: 'Booked', bg: '#fef2f2', color: '#dc2626', border: '#fecaca', icon: XCircle },
+};
+
+const COLOR_DOT_HEX = {
+  White: '#f8fafc',
+  Silver: '#cbd5e1',
+  Grey: '#6b7280',
+  Black: '#111827',
+  Beige: '#d6c7b2',
+  Gray: '#6b7280',
+  Red: '#dc2626',
+  Blue: '#2563eb',
 };
 
 const DRIVER_LABEL = {
@@ -189,78 +198,101 @@ export default function MyRentalListings() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {rentals.map((rental, index) => {
             const s = STATUS_CFG[rental.status] || STATUS_CFG.available;
-            const StatusIcon = s.icon;
             return (
               <motion.div
                 key={rental._id}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.04 }}
-                style={{ background: '#fff', borderRadius: 16, border: '1px solid #f1f5f9', padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
+                style={{ background: '#fff', borderRadius: 16, border: '1px solid #f1f5f9', padding: '14px 18px', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
               >
-                <RentalThumbnail key={getRentalImage(rental)} listing={rental} />
+                <div className="flex flex-wrap items-center gap-4 sm:gap-5">
+                  <RentalThumbnail key={getRentalImage(rental)} listing={rental} />
 
-                <div style={{ flex: 1, minWidth: 180 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a' }}>{rental.title}</span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 20, background: s.bg, color: s.color, border: `1px solid ${s.border}` }}>
-                      <StatusIcon size={11} /> {s.label}
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12, color: '#64748b' }}>
-                    {Number(rental.selfDrivePrice ?? rental.selfDriveRate) > 0 && (
-                      <span style={{ fontWeight: 700, color: '#ff9500', fontSize: 13 }}>
-                        Self Drive {formatPrice(rental.selfDrivePrice ?? rental.selfDriveRate)}/day
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-base font-bold leading-snug text-slate-900 sm:text-[17px]">
+                        {[rental.make, rental.model, rental.year].filter(Boolean).join(' ') || rental.title} • Rental
                       </span>
-                    )}
-                    {Number(rental.withDriverPrice ?? rental.withDriverRate) > 0 && (
-                      <span style={{ fontWeight: 700, color: '#ff9500', fontSize: 13 }}>
-                        With Driver {formatPrice(rental.withDriverPrice ?? rental.withDriverRate)}/day
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                        <Check size={12} aria-hidden="true" />
+                        {rental.status === 'available' ? 'active' : s.label.toLowerCase()}
                       </span>
-                    )}
-                    <span>{rental.city}</span>
-                    <span>{driverLabel(rental)}</span>
-                    {rental.year && <span>{rental.year}</span>}
-                  </div>
-                  <div className="mt-1.5">
-                    <ColorPill color={rental.color} />
-                  </div>
-                </div>
+                    </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
-                  <select
-                    aria-label={`Status for ${rental.title}`}
-                    value={rental.status}
-                    disabled={updatingId === rental._id}
-                    onChange={(e) => handleStatusChange(rental._id, e.target.value)}
-                    style={{ padding: '7px 10px', borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', fontSize: 12, fontWeight: 600, color: '#374151', cursor: 'pointer', outline: 'none' }}
-                  >
-                    <option value="available">Available</option>
-                    <option value="reserved">Reserved</option>
-                    <option value="booked">Booked</option>
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => setEditing(rental)}
-                    title="Edit rental ad"
-                    aria-label={`Edit ${rental.title}`}
-                    style={{ width: 34, height: 34, borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#475569', transition: 'all 0.15s' }}
-                    onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
-                    onMouseLeave={e => e.currentTarget.style.background = '#fff'}
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(rental)}
-                    title="Delete rental ad"
-                    aria-label={`Delete ${rental.title}`}
-                    style={{ width: 34, height: 34, borderRadius: 8, border: '1px solid #fecaca', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#ef4444', transition: 'all 0.15s' }}
-                    onMouseEnter={e => e.currentTarget.style.background = '#fef2f2'}
-                    onMouseLeave={e => e.currentTarget.style.background = '#fff'}
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+                      {Number(rental.selfDrivePrice ?? rental.selfDriveRate) > 0 && (
+                        <span className="font-semibold text-[#ff9500]">
+                          Self Drive Rs {new Intl.NumberFormat('en-PK').format(rental.selfDrivePrice ?? rental.selfDriveRate)}/day
+                        </span>
+                      )}
+                      {Number(rental.withDriverPrice ?? rental.withDriverRate) > 0 && (
+                        <span className="font-semibold text-[#ff9500]">
+                          With Driver Rs {new Intl.NumberFormat('en-PK').format(rental.withDriverPrice ?? rental.withDriverRate)}/day
+                        </span>
+                      )}
+                      {rental.createdAt && (
+                        <span className="text-xs font-normal text-slate-400 sm:text-sm">
+                          {new Date(rental.createdAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-slate-500 sm:text-sm">
+                      <span>
+                        {[rental.city, driverLabel(rental), rental.year].filter(Boolean).join(' • ')} •
+                      </span>
+                      {rental.color && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{
+                              backgroundColor: COLOR_DOT_HEX[rental.color] || '#64748b',
+                              ...(rental.color === 'White' ? { border: '1px solid #cbd5e1' } : {}),
+                            }}
+                            aria-hidden="true"
+                          />
+                          {rental.color}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
+                    <select
+                      aria-label={`Status for ${rental.title}`}
+                      value={rental.status}
+                      disabled={updatingId === rental._id}
+                      onChange={(e) => handleStatusChange(rental._id, e.target.value)}
+                      style={{ padding: '7px 10px', borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', fontSize: 12, fontWeight: 600, color: '#374151', cursor: 'pointer', outline: 'none' }}
+                    >
+                      <option value="available">Available</option>
+                      <option value="reserved">Reserved</option>
+                      <option value="booked">Booked</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setEditing(rental)}
+                      title="Edit rental ad"
+                      aria-label={`Edit ${rental.title}`}
+                      style={{ width: 34, height: 34, borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#475569', transition: 'all 0.15s' }}
+                      onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
+                      onMouseLeave={e => e.currentTarget.style.background = '#fff'}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(rental)}
+                      title="Delete rental ad"
+                      aria-label={`Delete ${rental.title}`}
+                      style={{ width: 34, height: 34, borderRadius: 8, border: '1px solid #fecaca', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#ef4444', transition: 'all 0.15s' }}
+                      onMouseEnter={e => e.currentTarget.style.background = '#fef2f2'}
+                      onMouseLeave={e => e.currentTarget.style.background = '#fff'}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                 </div>
               </motion.div>
             );
