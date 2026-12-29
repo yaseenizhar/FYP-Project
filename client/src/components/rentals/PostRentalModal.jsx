@@ -4,6 +4,7 @@ import {
   CalendarDays,
   CarFront,
   Check,
+  ChevronDown,
   Fuel,
   Gauge,
   Info,
@@ -21,14 +22,13 @@ import { toast } from 'sonner';
 import api from '../../utils/axios';
 import { CITIES, FUEL_TYPES, MAKES } from '../../utils/formatters';
 import { VEHICLE_TYPES } from './rentalData';
-import {
-  COLLAGE_FEATURED,
-  COLLAGE_STRIP,
-  PRICING_CAR_ART,
-} from '../rental/rentalFormArtwork';
+import { BADGE_GROUPS, MAX_BADGES, VEHICLE_BADGES } from './vehicleBadges';
+import { PRICING_CAR_ART } from '../rental/rentalFormArtwork';
 
 const CURRENT_YEAR = new Date().getFullYear();
 const MAX_IMAGES = 10;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const COLORS = ['White', 'Silver', 'Grey', 'Black', 'Beige'];
 const STEPS = ['Vehicle Details', 'Pricing & Features', 'Upload Photos'];
 
@@ -52,6 +52,7 @@ const INITIAL_FORM = {
   withDriverPrice: '',
   whatsappNumber: '',
   description: '',
+  badges: [],
 };
 
 function FieldIcon({ icon: Icon, className = '' }) {
@@ -108,6 +109,8 @@ export default function PostRentalModal({ onClose, onCreate }) {
   const [dragActive, setDragActive] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
   const [longTermDiscount, setLongTermDiscount] = useState(false);
+  const [showAllBadges, setShowAllBadges] = useState(false);
+  const [badgeLimitNote, setBadgeLimitNote] = useState('');
 
   const fileInputRef = useRef(null);
   const previewsRef = useRef([]);
@@ -155,10 +158,18 @@ export default function PostRentalModal({ onClose, onCreate }) {
   const openFilePicker = () => fileInputRef.current?.click();
 
   const addFiles = (fileList) => {
-    const incoming = Array.from(fileList || []).filter((file) => file.type.startsWith('image/'));
-    if (!incoming.length) {
-      toast.error('Please select image files only');
+    const all = Array.from(fileList || []);
+    const incoming = all.filter((file) => ACCEPTED_TYPES.includes(file.type) && file.size <= MAX_FILE_SIZE);
+    if (all.length && !incoming.length) {
+      const hadType = all.some((file) => !ACCEPTED_TYPES.includes(file.type));
+      const hadSize = all.some((file) => file.size > MAX_FILE_SIZE);
+      if (hadType && hadSize) toast.error('Use JPG, PNG, or WebP images up to 5MB each');
+      else if (hadSize) toast.error('Each image must be 5MB or smaller');
+      else toast.error('Please select JPG, PNG, or WebP images only');
       return;
+    }
+    if (all.some((file) => !ACCEPTED_TYPES.includes(file.type) || file.size > MAX_FILE_SIZE)) {
+      toast.info('Some files were skipped (only JPG, PNG, WebP up to 5MB)');
     }
     setPreviews((prev) => {
       const slots = MAX_IMAGES - prev.length;
@@ -206,6 +217,40 @@ export default function PostRentalModal({ onClose, onCreate }) {
     }
   };
 
+  const toggleBadge = (label) => {
+    const current = form.badges || [];
+    if (current.includes(label)) {
+      setBadgeLimitNote('');
+      setForm((prev) => ({ ...prev, badges: current.filter((item) => item !== label) }));
+      return;
+    }
+    if (current.length >= MAX_BADGES) {
+      setBadgeLimitNote(`Selected: ${MAX_BADGES}/${MAX_BADGES} — deselect a badge to choose another.`);
+      return;
+    }
+    setBadgeLimitNote('');
+    setForm((prev) => ({ ...prev, badges: [...current, label] }));
+  };
+
+  const renderBadge = ({ label, icon: Icon, tint, active }) => {
+    const selected = (form.badges || []).includes(label);
+    return (
+      <button
+        key={label}
+        type="button"
+        onClick={() => toggleBadge(label)}
+        aria-pressed={selected}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+          selected ? `${active} ring-2 ring-[#ff9500]/40 ring-offset-1` : `${tint} hover:brightness-95`
+        }`}
+      >
+        <Icon size={13} aria-hidden="true" />
+        {label}
+        {selected && <Check size={12} aria-hidden="true" />}
+      </button>
+    );
+  };
+
   const selfDriveActive = Number(form.selfDrivePrice) > 0;
   const withDriverActive = Number(form.withDriverPrice) > 0;
 
@@ -228,7 +273,10 @@ export default function PostRentalModal({ onClose, onCreate }) {
     }
 
     const payload = new FormData();
-    Object.entries(form).forEach(([key, value]) => payload.append(key, value));
+    Object.entries(form).forEach(([key, value]) => {
+      if (key === 'badges') payload.append('badges', JSON.stringify(value || []));
+      else payload.append(key, value);
+    });
     previews.forEach(({ file }) => payload.append('images', file));
 
     setSubmitting(true);
@@ -242,8 +290,6 @@ export default function PostRentalModal({ onClose, onCreate }) {
     }
   };
 
-  const featuredSrc = previews.length ? previews[0].url : COLLAGE_FEATURED;
-  const stripItems = previews.length ? previews.slice(1) : [];
 
   return (
     <div className="fixed inset-0 z-[95] flex items-center justify-center bg-neutral-900/60 px-4 py-5 backdrop-blur-[3px]">
@@ -482,6 +528,41 @@ export default function PostRentalModal({ onClose, onCreate }) {
                   </div>
                 </label>
               </div>
+
+              <div className="mt-5 border-t border-slate-100 pt-5">
+                <h6 className="text-sm font-semibold text-slate-900">Vehicle Category Badges / Tags (Select up to 3) *</h6>
+                <p className="mt-0.5 mb-3 text-xs text-slate-500">Select badges that highlight your vehicle's best features for renters.</p>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {VEHICLE_BADGES.map(renderBadge)}
+                  <button
+                    type="button"
+                    onClick={() => setShowAllBadges((prev) => !prev)}
+                    aria-expanded={showAllBadges}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#ff9500]/40 bg-orange-50 px-3.5 py-1.5 text-xs font-semibold text-[#ea7c00] transition hover:bg-orange-100"
+                  >
+                    Browse All Vehicle Badges
+                    <ChevronDown size={13} className={showAllBadges ? 'rotate-180 transition-transform' : 'transition-transform'} />
+                  </button>
+                </div>
+
+                {showAllBadges && (
+                  <div className="mt-4 space-y-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
+                    {BADGE_GROUPS.map((group) => (
+                      <div key={group.title}>
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{group.title}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {group.labels.map((label) => renderBadge(VEHICLE_BADGES.find((badge) => badge.label === label)))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <p className={`mt-2.5 text-xs ${badgeLimitNote ? 'font-medium text-[#ea7c00]' : 'text-slate-400'}`}>
+                  {badgeLimitNote || `Selected: ${(form.badges || []).length}/${MAX_BADGES}`}
+                </p>
+              </div>
             </section>
 
             <section
@@ -621,7 +702,10 @@ export default function PostRentalModal({ onClose, onCreate }) {
               </label>
 
               <div className="mt-3">
-                <span className={labelClass}>Car Photos * (up to {MAX_IMAGES})</span>
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <span className="text-sm font-semibold text-slate-900">Car Photos * (up to 10)</span>
+                  <span className="text-xs text-slate-400">{previews.length}/10</span>
+                </div>
                 <div
                   onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
                   onDragLeave={() => setDragActive(false)}
@@ -630,90 +714,129 @@ export default function PostRentalModal({ onClose, onCreate }) {
                     setDragActive(false);
                     addFiles(e.dataTransfer?.files);
                   }}
-                  className={`rounded-2xl border-2 border-dashed p-4 transition-colors ${
-                    dragActive ? 'border-[#ff9500] bg-orange-50/70' : 'border-amber-300 bg-[#fffbf5] hover:border-[#ff9500]'
+                  className={`cursor-pointer rounded-2xl border-2 border-dashed px-6 py-7 text-center transition hover:border-amber-400 ${
+                    dragActive ? 'border-amber-400 bg-[#fffaf2]' : 'border-amber-300/90 bg-[#fffdf9]'
                   }`}
+                  onClick={(e) => { if (e.target === e.currentTarget && previews.length === 0) openFilePicker(); }}
                 >
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     multiple
                     onChange={(e) => addFiles(e.target.files)}
                     className="sr-only"
                     id="rental-image-upload"
                   />
 
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
-                    <div className="relative h-36 flex-1 overflow-hidden rounded-xl border border-amber-200 bg-white p-1.5 shadow-xs transition hover:border-[#ff9500] sm:h-40">
-                      <img
-                        src={featuredSrc}
-                        alt="Featured car preview"
-                        className="h-full w-full -rotate-2 rounded-lg border-2 border-white object-cover shadow-md"
-                      />
-                      <button
-                        type="button"
-                        onClick={openFilePicker}
-                        aria-label="Upload car photos"
-                        className="absolute inset-0"
-                      />
-                      {previews.length > 0 && (
+                  {previews.length === 0 ? (
+                    <button type="button" onClick={openFilePicker} className="mx-auto block w-full max-w-2xl">
+                      <div className="relative mx-auto max-w-[330px] rounded-xl border border-slate-200 bg-gradient-to-r from-[#fdf4e7] via-[#f8fafc] to-[#eef5fc] p-4 shadow-sm">
+                        <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 shadow-xs">
+                          ★ Main Exterior Photo
+                        </span>
+                        <div className="flex items-center justify-center pt-6">
+                          <svg viewBox="0 0 320 140" className="h-auto w-full max-w-[280px]" aria-hidden="true">
+                            <defs>
+                              <linearGradient id="sedanBody" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stopColor="#ffffff" />
+                                <stop offset="100%" stopColor="#e5e7eb" />
+                              </linearGradient>
+                              <linearGradient id="sedanGlass" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stopColor="#dbeafe" />
+                                <stop offset="100%" stopColor="#94a3b8" />
+                              </linearGradient>
+                            </defs>
+                            <ellipse cx="160" cy="118" rx="132" ry="10" fill="#d1d5db" opacity="0.55" />
+                            <path d="M58 92 L78 62 C86 52 96 46 118 44 L176 42 C198 42 214 50 232 66 L272 72 C286 74 294 82 296 94 L296 104 L58 104 Z" fill="url(#sedanBody)" stroke="#94a3b8" strokeWidth="2.2" strokeLinejoin="round" />
+                            <path d="M120 48 L172 46 C192 46 206 54 224 68 L120 68 Z" fill="url(#sedanGlass)" stroke="#94a3b8" strokeWidth="1.8" />
+                            <line x1="168" y1="47" x2="168" y2="68" stroke="#94a3b8" strokeWidth="1.5" />
+                            <path d="M64 94 L86 66 C92 58 100 54 118 52 L118 68 L72 72 Z" fill="url(#sedanGlass)" stroke="#94a3b8" strokeWidth="1.4" opacity="0.9" />
+                            <rect x="246" y="76" width="38" height="10" rx="4" fill="#fde68a" stroke="#f59e0b" strokeWidth="1" />
+                            <rect x="62" y="82" width="18" height="8" rx="3" fill="#fecaca" stroke="#f87171" strokeWidth="1" />
+                            <line x1="126" y1="74" x2="146" y2="74" stroke="#cbd5e1" strokeWidth="2" strokeLinecap="round" />
+                            <line x1="186" y1="74" x2="206" y2="74" stroke="#cbd5e1" strokeWidth="2" strokeLinecap="round" />
+                            <circle cx="102" cy="104" r="20" fill="#1f2937" />
+                            <circle cx="102" cy="104" r="12" fill="#6b7280" />
+                            <circle cx="102" cy="104" r="5" fill="#d1d5db" />
+                            <circle cx="244" cy="104" r="20" fill="#1f2937" />
+                            <circle cx="244" cy="104" r="12" fill="#6b7280" />
+                            <circle cx="244" cy="104" r="5" fill="#d1d5db" />
+                            <path d="M58 92 L296 92" stroke="#cbd5e1" strokeWidth="1" />
+                          </svg>
+                        </div>
+                      </div>
+
+                      <div className="mt-5 flex items-center justify-center gap-3">
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff9500] text-white">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M12 16V4" />
+                            <path d="m8 8 4-4 4 4" />
+                            <path d="M20 20H4" />
+                          </svg>
+                        </span>
+                        <div className="text-left">
+                          <p className="text-base font-bold text-slate-900">Click to upload or drag &amp; drop car images</p>
+                          <p className="mt-0.5 text-xs text-slate-500">Front, rear, interior, or side views • JPG, PNG, WebP (Max 5MB each)</p>
+                        </div>
+                      </div>
+                    </button>
+                  ) : (
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+                      <div className="relative h-40 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-r from-[#fdf4e7] via-[#f8fafc] to-[#eef5fc] p-1.5 shadow-sm sm:h-44">
+                        <span className="absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 shadow-xs">
+                          ★ Main Exterior Photo
+                        </span>
+                        <img src={previews[0].url} alt={previews[0].file.name} className="h-full w-full rounded-lg object-cover" />
                         <button
                           type="button"
-                          onClick={() => removePreview(previews[0].id)}
-                          aria-label="Remove featured photo"
+                          onClick={(e) => { e.stopPropagation(); removePreview(previews[0].id); }}
+                          aria-label={`Remove ${previews[0].file.name}`}
                           className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-black/85"
                         >
                           <X size={13} />
                         </button>
-                      )}
-                    </div>
+                      </div>
 
-                    <div className="grid flex-1 grid-cols-3 gap-2">
-                      {(previews.length ? stripItems.map((p) => p.url) : COLLAGE_STRIP).map((src, index) => (
-                        <div key={previews.length ? previews[index + 1].id : `collage-${index}`} className="relative aspect-[4/3] overflow-hidden rounded-lg border border-amber-200 bg-white shadow-xs">
-                          <img src={src} alt={previews.length ? previews[index + 1].file.name : `Car angle ${index + 1}`} className="h-full w-full object-cover" />
-                          {previews.length > 0 && (
+                      <div className="grid flex-1 grid-cols-3 gap-2">
+                        {previews.slice(1).map((preview) => (
+                          <div key={preview.id} className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs">
+                            <img src={preview.url} alt={preview.file.name} className="h-full w-full object-cover" />
                             <button
                               type="button"
-                              onClick={() => removePreview(previews[index + 1].id)}
-                              aria-label={`Remove ${previews[index + 1].file.name}`}
+                              onClick={(e) => { e.stopPropagation(); removePreview(preview.id); }}
+                              aria-label={`Remove ${preview.file.name}`}
                               className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-black/85"
                             >
                               <X size={12} />
                             </button>
-                          )}
-                        </div>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={openFilePicker}
-                        aria-label="Add more car photos"
-                        className="flex aspect-[4/3] items-center justify-center rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/60 text-amber-500 transition-colors hover:border-[#ff9500] hover:text-[#ff9500]"
-                      >
-                        <Plus size={20} />
-                      </button>
+                          </div>
+                        ))}
+                        {previews.length < MAX_IMAGES && (
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); openFilePicker(); }}
+                            aria-label="Add more car photos"
+                            className="flex aspect-[4/3] flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/50 text-amber-500 transition-colors hover:border-[#ff9500] hover:text-[#ff9500]"
+                          >
+                            <Plus size={20} />
+                            <span className="text-[11px] font-semibold">Add Photo</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
-                  <label
-                    htmlFor="rental-image-upload"
-                    className="mt-3 flex cursor-pointer flex-col items-center gap-1 text-center"
-                  >
-                    <span className="text-sm font-bold text-slate-800">
-                      Click to upload or drag &amp; drop car images
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      Front, rear, interior, and side views • JPG, PNG, WebP (Max 5MB each)
-                    </span>
-                  </label>
+                  {previews.length > 0 && (
+                    <p className="mt-4 text-xs text-slate-500">Drag &amp; drop more images here, or use the <span className="font-semibold text-[#ea7c00]">Add Photo</span> tile.</p>
+                  )}
                 </div>
 
                 <p className="mt-2.5 flex items-center gap-1.5 text-xs text-slate-500">
                   <Info size={13} className="shrink-0 text-[#ff9500]" />
                   {previews.length === 0
                     ? 'No photos uploaded yet. High-quality exterior & interior photos get 3x more inquiries.'
-                    : `${previews.length} photo(s) ready to upload`}
+                    : `${previews.length} photo(s) selected (up to 10). High-quality exterior & interior photos get 3x more inquiries.`}
                 </p>
               </div>
             </section>

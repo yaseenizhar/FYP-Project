@@ -7,6 +7,37 @@ const catchAsync = require('../utils/catchAsync');
 const UPLOAD_DIR = path.join(__dirname, '../public/uploads/vehicles');
 const RENTAL_STATUSES = ['available', 'reserved', 'booked'];
 const ALLOWED_COLORS = ['White', 'Silver', 'Grey', 'Black', 'Beige'];
+const ALLOWED_BADGES = [
+  'Budget Hatchback',
+  'Sporty Compact',
+  'Daily Commuter',
+  'Popular Sedan',
+  'Comfort Sedan',
+  'Fuel Efficient',
+  'Family Van (8-Seater)',
+  'Premium Sedan',
+  'Best Value SUV',
+  'Compact SUV',
+  'Sporty Drive',
+  'Luxury 7-Seater',
+  'Top Pick Sedan',
+  'Luxury Executive',
+];
+const MAX_BADGES = 3;
+
+function parseBadges(value) {
+  if (value === undefined || value === null) return null;
+  let items = value;
+  if (typeof value === 'string') {
+    try {
+      items = JSON.parse(value);
+    } catch {
+      items = value.split(',');
+    }
+  }
+  if (!Array.isArray(items)) return [];
+  return [...new Set(items.map((item) => String(item || '').trim()).filter((item) => ALLOWED_BADGES.includes(item)))].slice(0, MAX_BADGES);
+}
 
 function cleanupUploads(files) {
   (files || []).forEach((file) => fs.unlink(path.join(UPLOAD_DIR, file.filename), () => {}));
@@ -116,6 +147,7 @@ exports.createRental = catchAsync(async (req, res, next) => {
     ? 'self-drive'
     : 'with-driver';
   const images = mapUploadedImages(files);
+  const badges = parseBadges(body.badges ?? body.categoryBadges) || [];
 
   const rental = await RentalVehicle.create({
     sellerId: req.user._id,
@@ -132,6 +164,7 @@ exports.createRental = catchAsync(async (req, res, next) => {
     type: String(body.category || 'Sedan').trim(),
     color,
     city,
+    badges,
     selfDrivePrice: hasSelfDrive ? selfDrivePrice : null,
     withDriverPrice: hasWithDriver ? withDriverPrice : null,
     selfDriveRate: hasSelfDrive ? selfDrivePrice : null,
@@ -209,6 +242,9 @@ exports.updateRental = catchAsync(async (req, res, next) => {
     const color = String(body.color).trim();
     if (!ALLOWED_COLORS.includes(color)) invalidMessage = 'Invalid color selected.';
     else updates.color = color;
+  }
+  if (body.badges !== undefined || body.categoryBadges !== undefined) {
+    updates.badges = parseBadges(body.badges ?? body.categoryBadges);
   }
   if (body.status !== undefined) {
     const status = String(body.status).trim().toLowerCase();

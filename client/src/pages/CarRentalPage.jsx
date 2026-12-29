@@ -96,6 +96,9 @@ function mapRentalToCar(rental) {
     trips: 0,
     seats: 5,
     color: rental.color || '',
+    badges: rental.badges || rental.categoryBadges || [],
+    categoryBadges: rental.categoryBadges || rental.badges || [],
+    imageBadge: rental.imageBadge || rental.badges?.[0] || rental.categoryBadges?.[0] || '',
   };
 }
 

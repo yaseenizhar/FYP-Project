@@ -8,6 +8,8 @@ import Button from '../../components/ui/Button';
 import PostRentalModal from '../../components/rentals/PostRentalModal';
 import EditRentalModal from '../../components/rentals/EditRentalModal';
 import ColorPill from '../../components/rentals/ColorPill';
+import VehicleBadgePill from '../../components/rentals/VehicleBadgePill';
+import { getPrimaryBadge } from '../../components/rentals/vehicleBadges';
 import { formatPrice } from '../../utils/formatters';
 import { getRentalImage } from '../../utils/rentalImage';
 
@@ -35,6 +37,7 @@ function driverLabel(rental) {
 function RentalThumbnail({ listing }) {
   const src = getRentalImage(listing);
   const [failed, setFailed] = useState(false);
+  const primaryBadge = getPrimaryBadge(listing, listing.imageBadge || listing.tag || '');
 
   const boxStyle = {
     width: 92,
@@ -46,8 +49,9 @@ function RentalThumbnail({ listing }) {
     background: '#f1f5f9',
   };
 
+  let content;
   if (!src) {
-    return (
+    content = (
       <div
         style={{ ...boxStyle, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: 10, fontWeight: 600, textAlign: 'center', padding: 4 }}
         title={`No uploaded image on ${listing.title}`}
@@ -55,10 +59,8 @@ function RentalThumbnail({ listing }) {
         No photo
       </div>
     );
-  }
-
-  if (failed) {
-    return (
+  } else if (failed) {
+    content = (
       <div
         style={{ ...boxStyle, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#b91c1c', fontSize: 10, fontWeight: 600, textAlign: 'center', padding: 4, border: '1px solid #fecaca' }}
         title={`Broken image URL: ${src}`}
@@ -66,18 +68,27 @@ function RentalThumbnail({ listing }) {
         Image unavailable
       </div>
     );
+  } else {
+    content = (
+      <img
+        src={src}
+        alt={listing.title}
+        onError={() => {
+          console.warn(`[rental-thumbnail] failed to load uploaded image for "${listing.title}": ${src}`);
+          setFailed(true);
+        }}
+        style={boxStyle}
+      />
+    );
   }
 
   return (
-    <img
-      src={src}
-      alt={listing.title}
-      onError={() => {
-        console.warn(`[rental-thumbnail] failed to load uploaded image for "${listing.title}": ${src}`);
-        setFailed(true);
-      }}
-      style={boxStyle}
-    />
+    <div style={{ position: 'relative', width: 92, height: 68, flexShrink: 0 }}>
+      {content}
+      {primaryBadge && (
+        <VehicleBadgePill label={primaryBadge} className="absolute left-3 top-3 z-10 origin-top-left scale-[0.6]" />
+      )}
+    </div>
   );
 }
 

@@ -4,9 +4,9 @@ import {
   CalendarDays,
   CarFront,
   Check,
+  ChevronDown,
   Fuel,
   Gauge,
-  Image as ImageIcon,
   Info,
   MapPin,
   Palette,
@@ -21,12 +21,15 @@ import {
 import { toast } from 'sonner';
 import api from '../../utils/axios';
 import { CITIES, FUEL_TYPES, MAKES } from '../../utils/formatters';
-import { getRentalImages } from '../../utils/rentalImage';
+import { normalizeRentalImageUrl } from '../../utils/rentalImage';
+import { BADGE_GROUPS, getSelectedBadges, MAX_BADGES, VEHICLE_BADGES } from './vehicleBadges';
 import { VEHICLE_TYPES } from './rentalData';
 import { PRICING_CAR_ART } from '../rental/rentalFormArtwork';
 
 const CURRENT_YEAR = new Date().getFullYear();
 const MAX_IMAGES = 10;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const COLORS = ['White', 'Silver', 'Grey', 'Black', 'Beige'];
 const STATUSES = ['available', 'reserved', 'booked'];
 const STEPS = ['Vehicle Details', 'Pricing & Status', 'Photos & Description'];
@@ -35,6 +38,13 @@ const labelClass = 'mb-1.5 block text-xs font-semibold text-slate-700';
 const fieldClass =
   'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-[#ff9500] focus:ring-2 focus:ring-orange-100';
 const inputWithIcon = `${fieldClass} pl-10`;
+
+function getExistingRawImages(listing) {
+  const items = Array.isArray(listing?.images) ? listing.images : [];
+  return items
+    .map((item) => (typeof item === 'string' ? item : item?.url))
+    .filter(Boolean);
+}
 
 function initialForm(listing) {
   return {
@@ -53,6 +63,7 @@ function initialForm(listing) {
     whatsappNumber: listing.whatsappNumber || '',
     description: listing.description || '',
     status: listing.status || 'available',
+    badges: getSelectedBadges(listing),
   };
 }
 
@@ -105,11 +116,14 @@ function ResizeGrip() {
 
 export default function EditRentalModal({ listing, onClose, onSave }) {
   const [form, setForm] = useState(() => initialForm(listing));
-  const [existingImages, setExistingImages] = useState(() => getRentalImages(listing));
+  const [existingImages, setExistingImages] = useState(() => getExistingRawImages(listing));
   const [newPreviews, setNewPreviews] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
+  const [longTermDiscount, setLongTermDiscount] = useState(false);
+  const [showAllBadges, setShowAllBadges] = useState(false);
+  const [badgeLimitNote, setBadgeLimitNote] = useState('');
 
   const fileInputRef = useRef(null);
   const previewsRef = useRef([]);
@@ -124,7 +138,17 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
     previewsRef.current.forEach((p) => URL.revokeObjectURL(p.url));
   }, []);
 
-  const totalImages = existingImages.length + newPreviews.length;
+  const allPreviews = [
+    ...existingImages.map((raw, index) => ({
+      kind: 'existing',
+      key: `existing-${index}-${raw}`,
+      url: normalizeRentalImageUrl(raw),
+      index,
+    })),
+    ...newPreviews.map((p) => ({ kind: 'new', key: p.id, id: p.id, file: p.file, url: p.url })),
+  ];
+  const featured = allPreviews[0] || null;
+  const stripItems = allPreviews.slice(1);
 
   const set = (key, value) => {
     const next = { ...form, [key]: value };
@@ -159,10 +183,18 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
   const openFilePicker = () => fileInputRef.current?.click();
 
   const addFiles = (fileList) => {
-    const incoming = Array.from(fileList || []).filter((file) => file.type.startsWith('image/'));
-    if (!incoming.length) {
-      toast.error('Please select image files only');
+    const all = Array.from(fileList || []);
+    const incoming = all.filter((file) => ACCEPTED_TYPES.includes(file.type) && file.size <= MAX_FILE_SIZE);
+    if (all.length && !incoming.length) {
+      const hadType = all.some((file) => !ACCEPTED_TYPES.includes(file.type));
+      const hadSize = all.some((file) => file.size > MAX_FILE_SIZE);
+      if (hadType && hadSize) toast.error('Use JPG, PNG, or WebP images up to 5MB each');
+      else if (hadSize) toast.error('Each image must be 5MB or smaller');
+      else toast.error('Please select JPG, PNG, or WebP images only');
       return;
+    }
+    if (all.some((file) => !ACCEPTED_TYPES.includes(file.type) || file.size > MAX_FILE_SIZE)) {
+      toast.info('Some files were skipped (only JPG, PNG, WebP up to 5MB)');
     }
     setNewPreviews((prev) => {
       const slots = MAX_IMAGES - existingImages.length - prev.length;
@@ -182,20 +214,24 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
     });
   };
 
-  const removeExisting = (index) => {
-    setExistingImages((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const removeNewPreview = (id) => {
-    setNewPreviews((prev) => {
-      const target = prev.find((p) => p.id === id);
-      if (target) URL.revokeObjectURL(target.url);
-      return prev.filter((p) => p.id !== id);
-    });
+  const removePreview = (item) => {
+    if (item.kind === 'existing') {
+      setExistingImages((prev) => prev.filter((_, index) => index !== item.index));
+    } else {
+      setNewPreviews((prev) => {
+        const target = prev.find((p) => p.id === item.id);
+        if (target) URL.revokeObjectURL(target.url);
+        return prev.filter((p) => p.id !== item.id);
+      });
+    }
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const toggleMode = (mode) => {
+    if (mode === 'long-term') {
+      setLongTermDiscount((prev) => !prev);
+      return;
+    }
     const key = mode === 'self' ? 'selfDrivePrice' : 'withDriverPrice';
     const otherKey = mode === 'self' ? 'withDriverPrice' : 'selfDrivePrice';
     const isActive = Number(form[key]) > 0;
@@ -210,13 +246,47 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
     }
   };
 
+  const toggleBadge = (label) => {
+    const current = form.badges || [];
+    if (current.includes(label)) {
+      setBadgeLimitNote('');
+      setForm((prev) => ({ ...prev, badges: current.filter((item) => item !== label) }));
+      return;
+    }
+    if (current.length >= MAX_BADGES) {
+      setBadgeLimitNote(`Selected: ${MAX_BADGES}/${MAX_BADGES} — deselect a badge to choose another.`);
+      return;
+    }
+    setBadgeLimitNote('');
+    setForm((prev) => ({ ...prev, badges: [...current, label] }));
+  };
+
+  const renderBadge = ({ label, icon: Icon, tint, active }) => {
+    const selected = (form.badges || []).includes(label);
+    return (
+      <button
+        key={label}
+        type="button"
+        onClick={() => toggleBadge(label)}
+        aria-pressed={selected}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+          selected ? `${active} ring-2 ring-[#ff9500]/40 ring-offset-1` : `${tint} hover:brightness-95`
+        }`}
+      >
+        <Icon size={13} aria-hidden="true" />
+        {label}
+        {selected && <Check size={12} aria-hidden="true" />}
+      </button>
+    );
+  };
+
   const selfDriveActive = Number(form.selfDrivePrice) > 0;
   const withDriverActive = Number(form.withDriverPrice) > 0;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
-    if (!existingImages.length && !newPreviews.length) {
+    if (!allPreviews.length) {
       toast.error('Please keep or upload at least one car photo');
       scrollToStep(2);
       return;
@@ -232,7 +302,10 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
     }
 
     const payload = new FormData();
-    Object.entries(form).forEach(([key, value]) => payload.append(key, value));
+    Object.entries(form).forEach(([key, value]) => {
+      if (key === 'badges') payload.append('badges', JSON.stringify(value || []));
+      else payload.append(key, value);
+    });
     payload.append('keepImages', JSON.stringify(existingImages));
     newPreviews.forEach(({ file }) => payload.append('images', file));
 
@@ -246,13 +319,6 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
       setSubmitting(false);
     }
   };
-
-  const allPreviews = [
-    ...existingImages.map((url, index) => ({ kind: 'existing', key: `existing-${index}-${url}`, url, index })),
-    ...newPreviews.map((p) => ({ kind: 'new', key: p.id, url: p.url, id: p.id, name: p.file.name })),
-  ];
-  const featured = allPreviews[0] || null;
-  const stripItems = allPreviews.slice(1);
 
   return (
     <div className="fixed inset-0 z-[95] flex items-center justify-center bg-neutral-900/60 px-4 py-5 backdrop-blur-[3px]">
@@ -491,6 +557,41 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
                   </div>
                 </label>
               </div>
+
+              <div className="mt-5 border-t border-slate-100 pt-5">
+                <h6 className="text-sm font-semibold text-slate-900">Vehicle Category Badges / Tags (Select up to 3) *</h6>
+                <p className="mt-0.5 mb-3 text-xs text-slate-500">Select badges that highlight your vehicle's best features for renters.</p>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {VEHICLE_BADGES.map(renderBadge)}
+                  <button
+                    type="button"
+                    onClick={() => setShowAllBadges((prev) => !prev)}
+                    aria-expanded={showAllBadges}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#ff9500]/40 bg-orange-50 px-3.5 py-1.5 text-xs font-semibold text-[#ea7c00] transition hover:bg-orange-100"
+                  >
+                    Browse All Vehicle Badges
+                    <ChevronDown size={13} className={showAllBadges ? 'rotate-180 transition-transform' : 'transition-transform'} />
+                  </button>
+                </div>
+
+                {showAllBadges && (
+                  <div className="mt-4 space-y-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
+                    {BADGE_GROUPS.map((group) => (
+                      <div key={group.title}>
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{group.title}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {group.labels.map((label) => renderBadge(VEHICLE_BADGES.find((badge) => badge.label === label)))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <p className={`mt-2.5 text-xs ${badgeLimitNote ? 'font-medium text-[#ea7c00]' : 'text-slate-400'}`}>
+                  {badgeLimitNote || `Selected: ${(form.badges || []).length}/${MAX_BADGES}`}
+                </p>
+              </div>
             </section>
 
             <section
@@ -508,7 +609,7 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
                   <Gauge size={18} />
                 </span>
                 <div>
-                  <h5 className="text-sm font-bold text-slate-900 sm:text-base">2. Pricing &amp; Availability</h5>
+                  <h5 className="text-sm font-bold text-slate-900 sm:text-base">2. Pricing &amp; Rental Terms</h5>
                   <p className="text-xs text-slate-500">Update daily rates, status, and contact details</p>
                 </div>
               </div>
@@ -588,6 +689,7 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
                     {[
                       { key: 'self', label: 'Self Drive', active: selfDriveActive },
                       { key: 'driver', label: 'With Driver', active: withDriverActive },
+                      { key: 'long-term', label: 'Long-Term Discount', active: longTermDiscount },
                     ].map((toggle) => (
                       <button
                         key={toggle.key}
@@ -608,6 +710,7 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
                 </div>
               </div>
             </section>
+
             <section
               ref={(el) => { sectionRefs.current[2] = el; }}
               className="mt-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-xs"
@@ -617,8 +720,8 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
                   <Info size={18} />
                 </span>
                 <div>
-                  <h5 className="text-sm font-bold text-slate-900 sm:text-base">3. Description &amp; Photos</h5>
-                  <p className="text-xs text-slate-500">Update the description and manage your car photos</p>
+                  <h5 className="text-sm font-bold text-slate-900 sm:text-base">3. Description</h5>
+                  <p className="text-xs text-slate-500">Highlight features, conditions, and pickup details</p>
                 </div>
               </div>
 
@@ -641,7 +744,10 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
               </label>
 
               <div className="mt-3">
-                <span className={labelClass}>Car Photos * (up to {MAX_IMAGES})</span>
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <span className="text-sm font-semibold text-slate-900">Car Photos * (up to 10)</span>
+                  <span className="text-xs text-slate-400">{allPreviews.length}/10</span>
+                </div>
                 <div
                   onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
                   onDragLeave={() => setDragActive(false)}
@@ -650,32 +756,83 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
                     setDragActive(false);
                     addFiles(e.dataTransfer?.files);
                   }}
-                  className={`rounded-2xl border-2 border-dashed p-4 transition-colors ${
-                    dragActive ? 'border-[#ff9500] bg-orange-50/70' : 'border-amber-300 bg-[#fffbf5] hover:border-[#ff9500]'
+                  className={`cursor-pointer rounded-2xl border-2 border-dashed px-6 py-7 text-center transition hover:border-amber-400 ${
+                    dragActive ? 'border-amber-400 bg-[#fffaf2]' : 'border-amber-300/90 bg-[#fffdf9]'
                   }`}
+                  onClick={(e) => { if (e.target === e.currentTarget && !featured) openFilePicker(); }}
                 >
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     multiple
                     onChange={(e) => addFiles(e.target.files)}
                     className="sr-only"
                     id="edit-rental-image-upload"
                   />
 
-                  {allPreviews.length > 0 ? (
+                  {!featured ? (
+                    <button type="button" onClick={openFilePicker} className="mx-auto block w-full max-w-2xl">
+                      <div className="relative mx-auto max-w-[330px] rounded-xl border border-slate-200 bg-gradient-to-r from-[#fdf4e7] via-[#f8fafc] to-[#eef5fc] p-4 shadow-sm">
+                        <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 shadow-xs">
+                          ★ Main Exterior Photo
+                        </span>
+                        <div className="flex items-center justify-center pt-6">
+                          <svg viewBox="0 0 320 140" className="h-auto w-full max-w-[280px]" aria-hidden="true">
+                            <defs>
+                              <linearGradient id="editSedanBody" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stopColor="#ffffff" />
+                                <stop offset="100%" stopColor="#e5e7eb" />
+                              </linearGradient>
+                              <linearGradient id="editSedanGlass" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stopColor="#dbeafe" />
+                                <stop offset="100%" stopColor="#94a3b8" />
+                              </linearGradient>
+                            </defs>
+                            <ellipse cx="160" cy="118" rx="132" ry="10" fill="#d1d5db" opacity="0.55" />
+                            <path d="M58 92 L78 62 C86 52 96 46 118 44 L176 42 C198 42 214 50 232 66 L272 72 C286 74 294 82 296 94 L296 104 L58 104 Z" fill="url(#editSedanBody)" stroke="#94a3b8" strokeWidth="2.2" strokeLinejoin="round" />
+                            <path d="M120 48 L172 46 C192 46 206 54 224 68 L120 68 Z" fill="url(#editSedanGlass)" stroke="#94a3b8" strokeWidth="1.8" />
+                            <line x1="168" y1="47" x2="168" y2="68" stroke="#94a3b8" strokeWidth="1.5" />
+                            <path d="M64 94 L86 66 C92 58 100 54 118 52 L118 68 L72 72 Z" fill="url(#editSedanGlass)" stroke="#94a3b8" strokeWidth="1.4" opacity="0.9" />
+                            <rect x="246" y="76" width="38" height="10" rx="4" fill="#fde68a" stroke="#f59e0b" strokeWidth="1" />
+                            <rect x="62" y="82" width="18" height="8" rx="3" fill="#fecaca" stroke="#f87171" strokeWidth="1" />
+                            <line x1="126" y1="74" x2="146" y2="74" stroke="#cbd5e1" strokeWidth="2" strokeLinecap="round" />
+                            <line x1="186" y1="74" x2="206" y2="74" stroke="#cbd5e1" strokeWidth="2" strokeLinecap="round" />
+                            <circle cx="102" cy="104" r="20" fill="#1f2937" />
+                            <circle cx="102" cy="104" r="12" fill="#6b7280" />
+                            <circle cx="102" cy="104" r="5" fill="#d1d5db" />
+                            <circle cx="244" cy="104" r="20" fill="#1f2937" />
+                            <circle cx="244" cy="104" r="12" fill="#6b7280" />
+                            <circle cx="244" cy="104" r="5" fill="#d1d5db" />
+                            <path d="M58 92 L296 92" stroke="#cbd5e1" strokeWidth="1" />
+                          </svg>
+                        </div>
+                      </div>
+
+                      <div className="mt-5 flex items-center justify-center gap-3">
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff9500] text-white">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M12 16V4" />
+                            <path d="m8 8 4-4 4 4" />
+                            <path d="M20 20H4" />
+                          </svg>
+                        </span>
+                        <div className="text-left">
+                          <p className="text-base font-bold text-slate-900">Click to upload or drag &amp; drop car images</p>
+                          <p className="mt-0.5 text-xs text-slate-500">Front, rear, interior, or side views • JPG, PNG, WebP (Max 5MB each)</p>
+                        </div>
+                      </div>
+                    </button>
+                  ) : (
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
-                      <div className="relative h-36 flex-1 overflow-hidden rounded-xl border border-amber-200 bg-white p-1.5 shadow-xs transition hover:border-[#ff9500] sm:h-40">
-                        <img
-                          src={featured.url}
-                          alt="Featured car preview"
-                          className="h-full w-full -rotate-2 rounded-lg border-2 border-white object-cover shadow-md"
-                        />
-                        <button type="button" onClick={openFilePicker} aria-label="Upload car photos" className="absolute inset-0" />
+                      <div className="relative h-40 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-r from-[#fdf4e7] via-[#f8fafc] to-[#eef5fc] p-1.5 shadow-sm sm:h-44">
+                        <span className="absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 shadow-xs">
+                          ★ Main Exterior Photo
+                        </span>
+                        <img src={featured.url} alt={featured.file?.name || 'Current rental photo'} className="h-full w-full rounded-lg object-cover" />
                         <button
                           type="button"
-                          onClick={() => (featured.kind === 'existing' ? removeExisting(featured.index) : removeNewPreview(featured.id))}
+                          onClick={(e) => { e.stopPropagation(); removePreview(featured); }}
                           aria-label="Remove featured photo"
                           className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-black/85"
                         >
@@ -685,11 +842,11 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
 
                       <div className="grid flex-1 grid-cols-3 gap-2">
                         {stripItems.map((item) => (
-                          <div key={item.key} className="relative aspect-[4/3] overflow-hidden rounded-lg border border-amber-200 bg-white shadow-xs">
-                            <img src={item.url} alt={item.name || 'Rental car photo'} className="h-full w-full object-cover" />
+                          <div key={item.key} className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs">
+                            <img src={item.url} alt={item.file?.name || 'Current rental photo'} className="h-full w-full object-cover" />
                             <button
                               type="button"
-                              onClick={() => (item.kind === 'existing' ? removeExisting(item.index) : removeNewPreview(item.id))}
+                              onClick={(e) => { e.stopPropagation(); removePreview(item); }}
                               aria-label="Remove photo"
                               className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-black/85"
                             >
@@ -697,45 +854,31 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
                             </button>
                           </div>
                         ))}
-                        {totalImages < MAX_IMAGES && (
+                        {allPreviews.length < MAX_IMAGES && (
                           <button
                             type="button"
-                            onClick={openFilePicker}
+                            onClick={(e) => { e.stopPropagation(); openFilePicker(); }}
                             aria-label="Add more car photos"
-                            className="flex aspect-[4/3] items-center justify-center rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/60 text-amber-500 transition-colors hover:border-[#ff9500] hover:text-[#ff9500]"
+                            className="flex aspect-[4/3] flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/50 text-amber-500 transition-colors hover:border-[#ff9500] hover:text-[#ff9500]"
                           >
                             <Plus size={20} />
+                            <span className="text-[11px] font-semibold">Add Photo</span>
                           </button>
                         )}
                       </div>
                     </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={openFilePicker}
-                      className="flex w-full flex-col items-center justify-center gap-2 rounded-xl py-8 text-center"
-                    >
-                      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-orange-100 text-[#ff9500]">
-                        <ImageIcon size={20} />
-                      </span>
-                      <span className="text-sm font-bold text-slate-800">Click to upload or drag &amp; drop car images</span>
-                      <span className="text-xs text-slate-500">JPG, PNG, WebP (Max 5MB each)</span>
-                    </button>
                   )}
 
-                  {allPreviews.length > 0 && (
-                    <label htmlFor="edit-rental-image-upload" className="mt-3 flex cursor-pointer flex-col items-center gap-1 text-center">
-                      <span className="text-sm font-bold text-slate-800">Click to upload or drag &amp; drop car images</span>
-                      <span className="text-xs text-slate-500">Front, rear, interior, and side views — JPG, PNG, WebP (Max 5MB each)</span>
-                    </label>
+                  {featured && (
+                    <p className="mt-4 text-xs text-slate-500">Drag &amp; drop more images here, or use the <span className="font-semibold text-[#ea7c00]">Add Photo</span> tile.</p>
                   )}
                 </div>
 
                 <p className="mt-2.5 flex items-center gap-1.5 text-xs text-slate-500">
                   <Info size={13} className="shrink-0 text-[#ff9500]" />
-                  {totalImages === 0
-                    ? 'No photos selected. Keep or upload at least one photo.'
-                    : `${totalImages} photo(s) selected${newPreviews.length ? ` (${newPreviews.length} new)` : ''}.`}
+                  {allPreviews.length === 0
+                    ? 'No photos uploaded yet. High-quality exterior & interior photos get 3x more inquiries.'
+                    : `${allPreviews.length} photo(s) selected (up to 10). High-quality exterior & interior photos get 3x more inquiries.`}
                 </p>
               </div>
             </section>
