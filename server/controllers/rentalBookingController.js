@@ -1,4 +1,5 @@
-﻿const RentalBooking = require('../models/RentalBooking');
+﻿const mongoose = require('mongoose');
+const RentalBooking = require('../models/RentalBooking');
 const RentalVehicle = require('../models/RentalVehicle');
 const catchAsync = require('../utils/catchAsync');
 const AppError = require('../utils/appError');
@@ -40,6 +41,10 @@ const formatBookingTime = (timeStr) => {
 const formatPKR = (n) => `PKR ${Number(n || 0).toLocaleString('en-PK')}`;
 
 exports.createRentalBooking = catchAsync(async (req, res, next) => {
+  if (!req.user || req.user.role !== 'buyer') {
+    return next(new AppError('Only buyer accounts can book rental vehicles.', 403));
+  }
+
   const {
     name,
     phone,
@@ -77,11 +82,13 @@ exports.createRentalBooking = catchAsync(async (req, res, next) => {
     return next(new AppError('Invalid phone number.', 400));
   }
 
-  const vehicleLookup = vehicleId
+  const trimmedVehicleId = vehicleId ? String(vehicleId).trim() : '';
+  const vehicleLookup = trimmedVehicleId
     ? {
         $or: [
-          { slug: String(vehicleId).trim() },
-          { id: String(vehicleId).trim() },
+          ...(mongoose.Types.ObjectId.isValid(trimmedVehicleId) ? [{ _id: trimmedVehicleId }] : []),
+          { slug: trimmedVehicleId },
+          { id: trimmedVehicleId },
           { name: carLabel },
           { title: carLabel },
         ],
@@ -90,7 +97,13 @@ exports.createRentalBooking = catchAsync(async (req, res, next) => {
 
   const vehicle = await RentalVehicle.findOne(vehicleLookup);
 
-  if (vehicle && (vehicle.isReserved === true || vehicle.status === 'reserved')) {
+  if (
+    vehicle &&
+    (vehicle.isReserved === true ||
+      vehicle.status === 'reserved' ||
+      vehicle.status === 'booked' ||
+      vehicle.reservedBookingId)
+  ) {
     return next(new AppError('This vehicle is already reserved/booked.', 409));
   }
 
@@ -161,27 +174,32 @@ Thank you for choosing AutoMarket! We appreciate your trust. Wishing you a safe 
   });
 
   let reservedVehicle = null;
+  const availableFilter = {
+    isReserved: { $ne: true },
+    status: { $in: ['available', 'active', null] },
+    reservedBookingId: null,
+  };
 
   if (vehicle) {
     reservedVehicle = await RentalVehicle.findOneAndUpdate(
-      { _id: vehicle._id, isReserved: { $ne: true } },
+      { _id: vehicle._id, ...availableFilter },
       {
         $set: {
           isReserved: true,
-          status: 'reserved',
+          status: 'booked',
           reservedBookingId: booking._id,
           reservedAt: new Date(),
         },
       },
       { new: true }
     );
-  } else if (vehicleId) {
+  } else if (trimmedVehicleId) {
     reservedVehicle = await RentalVehicle.findOneAndUpdate(
-      { slug: String(vehicleId).trim() },
+      { slug: trimmedVehicleId, ...availableFilter },
       {
         $setOnInsert: {
-          id: String(vehicleId).trim(),
-          slug: String(vehicleId).trim(),
+          id: trimmedVehicleId,
+          slug: trimmedVehicleId,
           name: carLabel,
           title: carLabel,
           color: carColor || undefined,
@@ -190,7 +208,7 @@ Thank you for choosing AutoMarket! We appreciate your trust. Wishing you a safe 
         },
         $set: {
           isReserved: true,
-          status: 'reserved',
+          status: 'booked',
           reservedBookingId: booking._id,
           reservedAt: new Date(),
         },

@@ -39,6 +39,7 @@ const rentalVehicleSchema = new mongoose.Schema(
     chauffeur: { type: Boolean },
     rating: { type: Number },
     trips: { type: Number },
+    completedTrips: { type: Number, default: 0, min: 0 },
     isReserved: { type: Boolean, default: false },
     status: { type: String, enum: ['available', 'reserved', 'booked'], default: 'available' },
     reservedBookingId: { type: mongoose.Schema.Types.ObjectId, ref: 'RentalBooking', default: null },

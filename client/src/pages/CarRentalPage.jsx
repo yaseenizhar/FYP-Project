@@ -45,7 +45,14 @@ const EMPTY_FILTERS = {
 const toggleValue = (list, value) =>
   list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
-const isBooked = (car) => Boolean(car.isReserved) || car.status === 'reserved';
+const normalizeBookedStatus = (status, isReserved = false) => {
+  const value = String(status || '').trim().toLowerCase();
+  if (value === 'booked') return 'booked';
+  if (value === 'reserved' || isReserved) return 'reserved';
+  return 'available';
+};
+
+const isBooked = (car) => normalizeBookedStatus(car.status, car.isReserved) !== 'available';
 
 function combine(date, time) {
   const d = new Date(date);
@@ -59,7 +66,7 @@ const RENTAL_PLACEHOLDER =
   'https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=800&q=70';
 
 function mapRentalToCar(rental) {
-  const reserved = rental.status !== 'available';
+  const status = normalizeBookedStatus(rental.status, rental.isReserved);
   const selfDriveRate = Number(rental.selfDrivePrice ?? rental.selfDriveRate) || null;
   const withDriverRate = Number(rental.withDriverPrice ?? rental.withDriverRate) || null;
   const images = getRentalImages(rental);
@@ -90,10 +97,11 @@ function mapRentalToCar(rental) {
     whatsappNumber: rental.whatsappNumber,
     image: getRentalImage(rental, images[0] || RENTAL_PLACEHOLDER),
     images,
-    isReserved: reserved,
-    status: reserved ? 'reserved' : 'available',
+    isReserved: status !== 'available',
+    status,
     rating: 4.8,
-    trips: 0,
+    completedTrips: Number(rental.completedTrips ?? rental.trips ?? 0),
+    trips: Number(rental.completedTrips ?? rental.trips ?? 0),
     seats: 5,
     color: rental.color || '',
     badges: rental.badges || rental.categoryBadges || [],
@@ -182,28 +190,29 @@ export default function CarRentalPage() {
       ...RENTAL_CARS.map((car) => {
         const state = vehicleState[car.id];
         if (!state) return car;
-        const reserved = Boolean(state.isReserved) || state.status === 'reserved';
+        const status = normalizeBookedStatus(state.status, state.isReserved);
         return {
           ...car,
           ...(state.condition ? { condition: state.condition } : {}),
-          isReserved: reserved,
-          status: reserved ? 'reserved' : 'available',
+          isReserved: status !== 'available',
+          status,
         };
       }),
       ...rentalAds.map((ad) => {
         const state = vehicleState[ad.id];
         if (!state) return ad;
-        const reserved = Boolean(state.isReserved) || state.status === 'reserved';
-        return { ...ad, isReserved: reserved, status: reserved ? 'reserved' : 'available' };
+        const status = normalizeBookedStatus(state.status, state.isReserved);
+        return { ...ad, isReserved: status !== 'available', status };
       }),
     ],
     [vehicleState, rentalAds]
   );
 
-  const handleBooked = (car) => {
+  const handleBooked = (car, data) => {
+    const status = normalizeBookedStatus(data?.vehicle?.status || 'booked', true);
     setVehicleState((prev) => ({
       ...prev,
-      [car.id]: { ...(prev[car.id] || {}), slug: car.id, isReserved: true, status: 'reserved' },
+      [car.id]: { ...(prev[car.id] || {}), slug: car.id, isReserved: true, status },
     }));
   };
 

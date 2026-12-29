@@ -51,7 +51,7 @@ function legacyBadgeLabel(car) {
 
 export default function RentalVehicleCard({ car, onBook, viewMode = 'grid' }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const reserved = Boolean(car.isReserved) || car.status === 'reserved';
+  const reserved = Boolean(car.isReserved) || car.status === 'reserved' || car.status === 'booked';
   const primaryBadge = getPrimaryBadge(car, legacyBadgeLabel(car));
   const hasSelfDrive = Number(car.selfDriveRate) > 0;
   const hasWithDriver = Number(car.withDriverRate) > 0;
@@ -127,7 +127,12 @@ export default function RentalVehicleCard({ car, onBook, viewMode = 'grid' }) {
           <span className="inline-flex items-center gap-1.5"><Snowflake size={14} className="text-slate-400" /> AC</span>
           <span className="inline-flex items-center gap-1.5"><Fuel size={14} className="text-slate-400" /> Petrol</span>
         </div>
-        <p className="mt-1.5 text-xs text-slate-500">{car.trips} trips completed</p>
+        <p className="mt-1.5 text-xs text-slate-500">
+          {(() => {
+            const count = Number(car.completedTrips ?? car.trips ?? 0);
+            return `${count} ${count === 1 ? 'trip' : 'trips'} completed`;
+          })()}
+        </p>
 
         {reserved ? (
           <div className="mt-auto grid grid-cols-2 gap-3 pt-5">

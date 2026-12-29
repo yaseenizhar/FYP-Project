@@ -1,11 +1,33 @@
 ﻿const fs = require('fs');
 const path = require('path');
 const RentalVehicle = require('../models/RentalVehicle');
+const RentalBooking = require('../models/RentalBooking');
 const AppError = require('../utils/appError');
 const catchAsync = require('../utils/catchAsync');
 
 const UPLOAD_DIR = path.join(__dirname, '../public/uploads/vehicles');
 const RENTAL_STATUSES = ['available', 'reserved', 'booked'];
+
+function normalizeRentalStatus(value) {
+  const status = String(value || '').trim().toLowerCase();
+  if (status === 'active') return 'available';
+  return RENTAL_STATUSES.includes(status) ? status : null;
+}
+
+async function applyRentalStatus(rental, status) {
+  const previousBookingId = rental.reservedBookingId;
+  rental.status = status;
+  if (status === 'available') {
+    rental.isReserved = false;
+    rental.reservedBookingId = null;
+    rental.reservedAt = null;
+    if (previousBookingId) {
+      await RentalBooking.updateOne({ _id: previousBookingId }, { $set: { status: 'cancelled' } });
+    }
+  } else {
+    rental.isReserved = true;
+  }
+}
 const ALLOWED_COLORS = ['White', 'Silver', 'Grey', 'Black', 'Beige'];
 const ALLOWED_BADGES = [
   'Budget Hatchback',
@@ -247,13 +269,17 @@ exports.updateRental = catchAsync(async (req, res, next) => {
     updates.badges = parseBadges(body.badges ?? body.categoryBadges);
   }
   if (body.status !== undefined) {
-    const status = String(body.status).trim().toLowerCase();
-    if (!RENTAL_STATUSES.includes(status)) invalidMessage = 'Invalid rental status.';
+    const status = normalizeRentalStatus(body.status);
+    if (!status) invalidMessage = 'Invalid rental status.';
     else {
+      if (status === 'available' && rental.reservedBookingId) {
+        await RentalBooking.updateOne({ _id: rental.reservedBookingId }, { $set: { status: 'cancelled' } });
+      }
       updates.status = status;
+      updates.isReserved = status !== 'available';
       if (status === 'available') {
-        updates.isReserved = false;
         updates.reservedBookingId = null;
+        updates.reservedAt = null;
       }
     }
   }
@@ -342,19 +368,46 @@ exports.updateRentalStatus = catchAsync(async (req, res, next) => {
     return next(new AppError('Not authorized to modify this rental.', 403));
   }
 
-  const status = String((req.body || {}).status || '').trim().toLowerCase();
-  if (!RENTAL_STATUSES.includes(status)) {
+  const status = normalizeRentalStatus((req.body || {}).status);
+  if (!status) {
     return next(new AppError('Invalid rental status.', 400));
   }
 
-  rental.status = status;
-  if (status === 'available') {
-    rental.isReserved = false;
-    rental.reservedBookingId = null;
-  }
+  await applyRentalStatus(rental, status);
   await rental.save();
 
   res.status(200).json({ status: 'success', rental });
+});
+
+exports.completeRentalTrip = catchAsync(async (req, res, next) => {
+  if (!req.user || req.user.role !== 'seller') {
+    return next(new AppError('Only seller accounts can complete rental trips.', 403));
+  }
+
+  const rental = await RentalVehicle.findById(req.params.id);
+  if (!rental || !rental.sellerId) return next(new AppError('Rental not found.', 404));
+  if (rental.sellerId.toString() !== req.user._id.toString()) {
+    return next(new AppError('Not authorized to modify this rental.', 403));
+  }
+  if (String(rental.status || '').trim().toLowerCase() !== 'booked') {
+    return next(new AppError('Only booked rentals can complete a trip.', 400));
+  }
+
+  const updated = await RentalVehicle.findOneAndUpdate(
+    { _id: rental._id, sellerId: req.user._id, status: 'booked' },
+    {
+      $set: { status: 'available', isReserved: false, reservedBookingId: null, reservedAt: null },
+      $inc: { completedTrips: 1 },
+    },
+    { new: true }
+  );
+  if (!updated) return next(new AppError('Rental status changed; please refresh.', 409));
+
+  if (rental.reservedBookingId) {
+    await RentalBooking.updateOne({ _id: rental.reservedBookingId }, { $set: { status: 'completed' } });
+  }
+
+  res.status(200).json({ status: 'success', rental: updated });
 });
 
 exports.deleteRental = catchAsync(async (req, res, next) => {

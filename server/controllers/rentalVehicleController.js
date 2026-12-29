@@ -28,12 +28,18 @@ async function syncReservations() {
         (key && b.vehicleId === key)
     );
     const hasActiveBooking = Boolean(linkedBooking);
-    const markedReserved = v.isReserved === true || v.status === 'reserved' || Boolean(v.reservedBookingId);
+    const markedReserved =
+      v.isReserved === true || v.status === 'reserved' || v.status === 'booked' || Boolean(v.reservedBookingId);
 
     if (markedReserved && !hasActiveBooking) {
       toRelease.push(v._id);
     } else if (!v.isReserved && hasActiveBooking) {
-      toReserve.push({ id: v._id, bookingId: linkedBooking._id, reservedAt: v.reservedAt || new Date() });
+      toReserve.push({
+        id: v._id,
+        bookingId: linkedBooking._id,
+        reservedAt: v.reservedAt || new Date(),
+        status: v.status === 'booked' ? 'booked' : 'reserved',
+      });
     }
   }
 
@@ -48,7 +54,7 @@ async function syncReservations() {
   for (const item of toReserve) {
     await RentalVehicle.updateOne(
       { _id: item.id },
-      { $set: { isReserved: true, status: 'reserved', reservedBookingId: item.bookingId, reservedAt: item.reservedAt } }
+      { $set: { isReserved: true, status: item.status, reservedBookingId: item.bookingId, reservedAt: item.reservedAt } }
     );
   }
   if (toReserve.length) {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { CalendarDays, Check, CheckCircle, Clock, Pencil, Plus, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -16,6 +17,14 @@ const STATUS_CFG = {
   reserved: { label: 'Reserved', bg: '#fffbeb', color: '#d97706', border: '#fde68a', icon: Clock },
   booked: { label: 'Booked', bg: '#fef2f2', color: '#dc2626', border: '#fecaca', icon: XCircle },
 };
+
+function normalizeStatus(value) {
+  const status = String(value || '').trim().toLowerCase();
+  if (status === 'active' || status === 'available') return 'available';
+  if (status === 'reserved') return 'reserved';
+  if (status === 'booked') return 'booked';
+  return 'available';
+}
 
 const COLOR_DOT_HEX = {
   White: '#f8fafc',
@@ -102,13 +111,16 @@ function RentalThumbnail({ listing }) {
 }
 
 export default function MyRentalListings() {
+  const { user } = useSelector((state) => state.auth);
+  const isSeller = user?.role === 'seller';
   const [rentals, setRentals] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [postModalOpen, setPostModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
+  const [completingId, setCompletingId] = useState(null);
 
   const refresh = () => {
     api
@@ -132,6 +144,21 @@ export default function MyRentalListings() {
       toast.error(err.response?.data?.message || 'Failed to update status');
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handleCompleteTrip = async (id) => {
+    if (completingId) return;
+    setCompletingId(id);
+    try {
+      const { data } = await api.patch(`/rentals/${id}/complete-trip`);
+      setRentals((prev) => prev.map((item) => (item._id === id ? data.rental : item)));
+      toast.success('Trip completed');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to complete trip');
+      refresh();
+    } finally {
+      setCompletingId(null);
     }
   };
 
@@ -160,15 +187,15 @@ export default function MyRentalListings() {
             Manage the cars you have listed for rent.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#ff9500', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer', transition: 'background 0.15s' }}
-          onMouseEnter={e => e.currentTarget.style.background = '#e68600'}
-          onMouseLeave={e => e.currentTarget.style.background = '#ff9500'}
-        >
-          <Plus size={15} /> Add Rental Car
-        </button>
+        {isSeller && (
+          <button
+            type="button"
+            onClick={() => setPostModalOpen(true)}
+            className="bg-[#ff9500] hover:bg-[#e68600] text-white font-semibold rounded-xl px-4 py-2.5 inline-flex items-center gap-2 shadow-sm whitespace-nowrap transition-colors"
+          >
+            <Plus size={16} /> Post Rental Ad
+          </button>
+        )}
       </div>
 
       {loading ? (
@@ -183,21 +210,15 @@ export default function MyRentalListings() {
             <CalendarDays size={26} />
           </div>
           <p style={{ fontSize: 15, fontWeight: 700, color: '#334155', marginBottom: 6 }}>No rental cars posted yet</p>
-          <p style={{ fontSize: 13, color: '#94a3b8', marginBottom: 20 }}>
+          <p style={{ fontSize: 13, color: '#94a3b8', margin: 0 }}>
             Upload photos of your car and start earning with AutoMarket rentals.
           </p>
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#ff9500', color: '#fff', border: 'none', borderRadius: 12, padding: '10px 20px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
-          >
-            <Plus size={14} /> Add Rental Car
-          </button>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {rentals.map((rental, index) => {
-            const s = STATUS_CFG[rental.status] || STATUS_CFG.available;
+            const currentStatus = normalizeStatus(rental.status);
+            const s = STATUS_CFG[currentStatus];
             return (
               <motion.div
                 key={rental._id}
@@ -216,7 +237,7 @@ export default function MyRentalListings() {
                       </span>
                       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
                         <Check size={12} aria-hidden="true" />
-                        {rental.status === 'available' ? 'active' : s.label.toLowerCase()}
+                        {currentStatus === 'available' ? 'active' : s.label.toLowerCase()}
                       </span>
                     </div>
 
@@ -258,10 +279,10 @@ export default function MyRentalListings() {
                     </div>
                   </div>
 
-                  <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
+                  <div className="ml-auto flex items-center gap-2 shrink-0 flex-wrap">
                     <select
                       aria-label={`Status for ${rental.title}`}
-                      value={rental.status}
+                      value={currentStatus}
                       disabled={updatingId === rental._id}
                       onChange={(e) => handleStatusChange(rental._id, e.target.value)}
                       style={{ padding: '7px 10px', borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', fontSize: 12, fontWeight: 600, color: '#374151', cursor: 'pointer', outline: 'none' }}
@@ -270,6 +291,23 @@ export default function MyRentalListings() {
                       <option value="reserved">Reserved</option>
                       <option value="booked">Booked</option>
                     </select>
+                    <button
+                      type="button"
+                      onClick={() => handleCompleteTrip(rental._id)}
+                      disabled={currentStatus !== 'booked' || completingId === rental._id}
+                      title="Mark booked trip as completed"
+                      className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shadow-sm transition ${
+                        currentStatus === 'booked' && completingId !== rental._id
+                          ? 'bg-emerald-500 hover:bg-emerald-600 text-white cursor-pointer'
+                          : 'bg-emerald-500/45 text-white/90 cursor-not-allowed'
+                      }`}
+                    >
+                      <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
+                      {completingId === rental._id ? 'Completing...' : 'Trip Completed'}
+                      <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-white px-1.5 text-[11px] font-bold text-emerald-600">
+                        {rental.completedTrips ?? 0}
+                      </span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setEditing(rental)}
@@ -300,11 +338,14 @@ export default function MyRentalListings() {
         </div>
       )}
 
-      {modalOpen && (
+      {postModalOpen && isSeller && (
         <PostRentalModal
-          onClose={() => setModalOpen(false)}
-          onCreate={() => {
-            setModalOpen(false);
+          onClose={() => setPostModalOpen(false)}
+          onCreate={(created) => {
+            setPostModalOpen(false);
+            if (created?._id) {
+              setRentals((prev) => [created, ...prev.filter((item) => item._id !== created._id)]);
+            }
             toast.success('Rental ad posted successfully');
             refresh();
           }}
