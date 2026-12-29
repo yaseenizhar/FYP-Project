@@ -14,6 +14,25 @@ function normalizeRentalStatus(value) {
   return RENTAL_STATUSES.includes(status) ? status : null;
 }
 
+const slugifyRentalText = (value) =>
+  String(value || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+const rentalSlugSuffix = () =>
+  `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+async function generateUniqueRentalSlug(make, model, year) {
+  const base = slugifyRentalText([make, model, year].filter(Boolean).join('-')) || 'rental-car';
+  let slug = base;
+  while (await RentalVehicle.exists({ slug })) {
+    slug = `${base}-${rentalSlugSuffix()}`;
+  }
+  return slug;
+}
+
 async function applyRentalStatus(rental, status) {
   const previousBookingId = rental.reservedBookingId;
   rental.status = status;
@@ -170,37 +189,55 @@ exports.createRental = catchAsync(async (req, res, next) => {
     : 'with-driver';
   const images = mapUploadedImages(files);
   const badges = parseBadges(body.badges ?? body.categoryBadges) || [];
+  const make = String(body.make || '').trim();
+  const model = String(body.model || '').trim();
+  const slugBase = slugifyRentalText([make, model, year].filter(Boolean).join('-')) || 'rental-car';
+  let slug = await generateUniqueRentalSlug(make, model, year);
+  let rental;
 
-  const rental = await RentalVehicle.create({
-    sellerId: req.user._id,
-    title,
-    name: title,
-    make: String(body.make || '').trim(),
-    model: String(body.model || '').trim(),
-    variant: String(body.variant || '').trim(),
-    year,
-    transmission: String(body.transmission || 'Automatic').trim(),
-    fuel: String(body.fuelType || 'petrol').trim(),
-    fuelType: String(body.fuelType || 'petrol').trim(),
-    category: String(body.category || 'Sedan').trim(),
-    type: String(body.category || 'Sedan').trim(),
-    color,
-    city,
-    badges,
-    selfDrivePrice: hasSelfDrive ? selfDrivePrice : null,
-    withDriverPrice: hasWithDriver ? withDriverPrice : null,
-    selfDriveRate: hasSelfDrive ? selfDrivePrice : null,
-    withDriverRate: hasWithDriver ? withDriverPrice : null,
-    pricePerDay: hasSelfDrive ? selfDrivePrice : withDriverPrice,
-    driverOption,
-    chauffeur: hasWithDriver,
-    description: String(body.description || '').trim(),
-    whatsappNumber: String(body.whatsappNumber || '').trim(),
-    image: images[0],
-    images,
-    status: 'available',
-    isReserved: false,
-  });
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      rental = await RentalVehicle.create({
+        sellerId: req.user._id,
+        slug,
+        title,
+        name: title,
+        make,
+        model,
+        variant: String(body.variant || '').trim(),
+        year,
+        transmission: String(body.transmission || 'Automatic').trim(),
+        fuel: String(body.fuelType || 'petrol').trim(),
+        fuelType: String(body.fuelType || 'petrol').trim(),
+        category: String(body.category || 'Sedan').trim(),
+        type: String(body.category || 'Sedan').trim(),
+        color,
+        city,
+        badges,
+        selfDrivePrice: hasSelfDrive ? selfDrivePrice : null,
+        withDriverPrice: hasWithDriver ? withDriverPrice : null,
+        selfDriveRate: hasSelfDrive ? selfDrivePrice : null,
+        withDriverRate: hasWithDriver ? withDriverPrice : null,
+        pricePerDay: hasSelfDrive ? selfDrivePrice : withDriverPrice,
+        driverOption,
+        chauffeur: hasWithDriver,
+        description: String(body.description || '').trim(),
+        whatsappNumber: String(body.whatsappNumber || '').trim(),
+        image: images[0],
+        images,
+        status: 'available',
+        isReserved: false,
+      });
+      break;
+    } catch (err) {
+      if (err.code === 11000 && err.keyPattern?.slug && attempt === 0) {
+        slug = `${slugBase}-${rentalSlugSuffix()}`;
+        continue;
+      }
+      cleanupUploads(files);
+      throw err;
+    }
+  }
 
   res.status(201).json({ status: 'success', rental });
 });

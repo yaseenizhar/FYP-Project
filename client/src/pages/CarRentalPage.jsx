@@ -306,7 +306,7 @@ export default function CarRentalPage() {
   const handleBook = (car, mode) => {
     if (!isAuthenticated) {
       const from = `${routerLocation.pathname}${routerLocation.search}`;
-      navigate(`/login?redirect=${encodeURIComponent(from)}`, { state: { from } });
+      navigate(`/login?redirect=${encodeURIComponent(from)}&roleGuide=booking`, { state: { from, roleGuide: 'booking' } });
       return;
     }
     if (user?.role !== 'buyer') {

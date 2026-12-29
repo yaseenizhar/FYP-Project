@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   MapPin, Gauge, Fuel, Calendar, Eye, Heart, MessageCircle,
@@ -20,6 +20,7 @@ function SkeletonBox({ h = 20, w = '100%', r = 10 }) {
 export default function ListingDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { isAuthenticated, user } = useSelector((s) => s.auth);
 
   const [vehicle, setVehicle]       = useState(null);
@@ -72,7 +73,11 @@ export default function ListingDetailPage() {
   };
 
   const handleChat = async () => {
-    if (!isAuthenticated) { navigate('/login'); return; }
+    if (!isAuthenticated) {
+      const from = `${location.pathname}${location.search}`;
+      navigate(`/login?redirect=${encodeURIComponent(from)}&roleGuide=chat`, { state: { from, roleGuide: 'chat' } });
+      return;
+    }
     setChatLoading(true);
     try {
       const res = await api.post('/chat/conversations', { vehicleId: id });

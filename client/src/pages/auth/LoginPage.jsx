@@ -3,8 +3,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Eye, EyeOff, ArrowRight, Shield, Zap, MessageCircle } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Eye, EyeOff, ArrowRight, Shield, Zap, MessageCircle, X, Info } from 'lucide-react';
 import { loginUser, clearError } from '../../features/auth/authSlice';
 import { toast } from 'sonner';
 import { useEffect, useState } from 'react';
@@ -33,6 +33,12 @@ export default function LoginPage() {
         ? `${redirectTarget.pathname}${redirectTarget.search || ''}`
         : '/';
   const [showPw, setShowPw] = useState(false);
+  const roleGuide = location.state?.roleGuide || new URLSearchParams(location.search).get('roleGuide');
+  const [showRoleGuide, setShowRoleGuide] = useState(Boolean(roleGuide));
+
+  useEffect(() => {
+    if (roleGuide) setShowRoleGuide(true);
+  }, [roleGuide]);
 
   const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(schema) });
 
@@ -120,7 +126,17 @@ export default function LoginPage() {
         >
           {/* Header */}
           <div style={{ marginBottom: 36 }}>
-            <h2 style={{ fontSize: 32, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.8px', marginBottom: 8, fontFamily: 'Sora, sans-serif' }}>Sign in</h2>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <h2 style={{ fontSize: 32, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.8px', marginBottom: 8, fontFamily: 'Sora, sans-serif' }}>Sign in</h2>
+              <button
+                type="button"
+                onClick={() => setShowRoleGuide(true)}
+                title="Show role selection guide"
+                className="inline-flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-[#ea7c00] transition hover:bg-orange-100"
+              >
+                <Info size={13} /> Role guide
+              </button>
+            </div>
             <p style={{ fontSize: 14, color: '#64748b' }}>
               Don't have an account?{' '}
               <Link to="/register" style={{ color: '#f59e0b', fontWeight: 600, textDecoration: 'none' }}>Create one free →</Link>
@@ -182,6 +198,70 @@ export default function LoginPage() {
           </p>
         </motion.div>
       </div>
+
+      <AnimatePresence>
+        {showRoleGuide && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-neutral-900/55 px-4 backdrop-blur-[2px]"
+            onClick={() => setShowRoleGuide(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Select your account role"
+              className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-orange-100 bg-gradient-to-r from-[#fff7ed] to-white px-6 py-5">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ff9500] text-white shadow-sm">
+                    <Info size={20} />
+                  </span>
+                  <div>
+                    <h3 className="text-base font-bold text-[#1a1a1a]" style={{ fontFamily: 'Sora, sans-serif' }}>
+                      Choose the right account
+                    </h3>
+                    <p className="text-xs text-slate-500">Select the role that matches what you want to do</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRoleGuide(false)}
+                  aria-label="Close role guide"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-orange-100 hover:text-[#1a1a1a]"
+                >
+                  <X size={17} />
+                </button>
+              </div>
+              <div className="space-y-3 px-6 py-5">
+                <div className="flex items-start gap-3 rounded-xl border border-orange-100 bg-[#fffaf3] px-4 py-3">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ff9500] text-xs font-bold text-white">B</span>
+                  <p className="text-sm font-medium leading-relaxed text-[#1a1a1a]">Want to rent or buy a car? Select Buyer.</p>
+                </div>
+                <div className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1a1a1a] text-xs font-bold text-white">S</span>
+                  <p className="text-sm font-medium leading-relaxed text-[#1a1a1a]">Want to sell or list for rent? Select Seller.</p>
+                </div>
+              </div>
+              <div className="flex justify-end border-t border-slate-100 px-6 py-4">
+                <button
+                  type="button"
+                  onClick={() => setShowRoleGuide(false)}
+                  className="rounded-xl bg-[#ff9500] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#e68600]"
+                >
+                  Got it
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <style>{`
         @media (min-width: 1024px) {
