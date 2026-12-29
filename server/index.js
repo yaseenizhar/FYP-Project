@@ -38,6 +38,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const reviewRoutes = require('./routes/reviewRoutes');
 const rentalBookingRoutes = require('./routes/rentalBookingRoutes');
 const rentalVehicleRoutes = require('./routes/rentalVehicleRoutes');
+const rentalRoutes = require('./routes/rentalRoutes');
 const testRoutes = require('./routes/testRoutes');
 
 const app = express();
@@ -77,6 +78,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/rental-bookings', rentalBookingRoutes);
 app.use('/api/rental-vehicles', rentalVehicleRoutes);
+app.use('/api/rentals', rentalRoutes);
 app.use('/', testRoutes);
 const colors = require('colors');
 

@@ -25,7 +25,13 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { loading, error } = useSelector((s) => s.auth);
-  const from = location.state?.from?.pathname || '/';
+  const redirectTarget = location.state?.from || new URLSearchParams(location.search).get('redirect');
+  const from =
+    typeof redirectTarget === 'string'
+      ? redirectTarget.startsWith('/') && !redirectTarget.startsWith('//') ? redirectTarget : '/'
+      : redirectTarget?.pathname
+        ? `${redirectTarget.pathname}${redirectTarget.search || ''}`
+        : '/';
   const [showPw, setShowPw] = useState(false);
 
   const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(schema) });

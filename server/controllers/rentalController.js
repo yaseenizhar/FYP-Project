@@ -1,0 +1,339 @@
+﻿const fs = require('fs');
+const path = require('path');
+const RentalVehicle = require('../models/RentalVehicle');
+const AppError = require('../utils/appError');
+const catchAsync = require('../utils/catchAsync');
+
+const UPLOAD_DIR = path.join(__dirname, '../public/uploads/vehicles');
+const RENTAL_STATUSES = ['available', 'reserved', 'booked'];
+const ALLOWED_COLORS = ['White', 'Silver', 'Grey', 'Black', 'Beige'];
+
+function cleanupUploads(files) {
+  (files || []).forEach((file) => fs.unlink(path.join(UPLOAD_DIR, file.filename), () => {}));
+}
+
+function mapUploadedImages(files) {
+  return (files || []).map((file) => `/uploads/vehicles/${file.filename}`);
+}
+
+function normalizeImageValue(image) {
+  if (typeof image === 'string') return image;
+  return image?.url || '';
+}
+
+function removeStoredImages(images) {
+  (images || []).forEach((image) => {
+    const value = normalizeImageValue(image);
+    if (!value) return;
+    const filename = path.basename(value.split('?')[0]);
+    if (filename) fs.unlink(path.join(UPLOAD_DIR, filename), () => {});
+  });
+}
+
+function parseRate(value) {
+  if (value === undefined || value === null || String(value).trim() === '') return null;
+  const rate = Number(value);
+  return Number.isFinite(rate) ? rate : NaN;
+}
+
+exports.getRentals = catchAsync(async (req, res) => {
+  const rentals = await RentalVehicle.find({ sellerId: { $exists: true, $ne: null } })
+    .sort({ createdAt: -1 })
+    .lean();
+  res.status(200).json({
+    status: 'success',
+    count: rentals.length,
+    rentals,
+  });
+});
+
+exports.getMyRentals = catchAsync(async (req, res, next) => {
+  if (!req.user || req.user.role !== 'seller') {
+    return next(new AppError('Only seller accounts can view rental listings.', 403));
+  }
+  const rentals = await RentalVehicle.find({ sellerId: req.user._id })
+    .sort({ createdAt: -1 })
+    .lean();
+  res.status(200).json({
+    status: 'success',
+    count: rentals.length,
+    rentals,
+  });
+});
+
+exports.createRental = catchAsync(async (req, res, next) => {
+  if (!req.user || req.user.role !== 'seller') {
+    cleanupUploads(req.files);
+    return next(new AppError('Only seller accounts can post rental ads.', 403));
+  }
+
+  const files = req.files || [];
+  if (!files.length) {
+    return next(new AppError('At least one image file is required.', 400));
+  }
+
+  const body = req.body || {};
+  const title = String(body.title || '').trim();
+  const city = String(body.city || '').trim();
+  const year = Number(body.year);
+  const color = String(body.color || 'White').trim();
+  const selfDrivePrice = parseRate(body.selfDrivePrice);
+  const withDriverPrice = parseRate(body.withDriverPrice);
+
+  if (!title) {
+    cleanupUploads(files);
+    return next(new AppError('Rental title is required.', 400));
+  }
+  if (!city) {
+    cleanupUploads(files);
+    return next(new AppError('City is required.', 400));
+  }
+  if (!Number.isFinite(year) || year < 1980 || year > new Date().getFullYear() + 1) {
+    cleanupUploads(files);
+    return next(new AppError('A valid year is required.', 400));
+  }
+  if (!ALLOWED_COLORS.includes(color)) {
+    cleanupUploads(files);
+    return next(new AppError('Invalid color selected.', 400));
+  }
+  if (
+    (Number.isNaN(selfDrivePrice) || (selfDrivePrice !== null && selfDrivePrice < 0)) ||
+    (Number.isNaN(withDriverPrice) || (withDriverPrice !== null && withDriverPrice < 0))
+  ) {
+    cleanupUploads(files);
+    return next(new AppError('Invalid rental price.', 400));
+  }
+  const hasSelfDrive = selfDrivePrice !== null && selfDrivePrice > 0;
+  const hasWithDriver = withDriverPrice !== null && withDriverPrice > 0;
+  if (!hasSelfDrive && !hasWithDriver) {
+    cleanupUploads(files);
+    return next(new AppError('Enter a valid positive Self Drive or With Driver price.', 400));
+  }
+
+  const driverOption = hasSelfDrive && hasWithDriver
+    ? 'both'
+    : hasSelfDrive
+    ? 'self-drive'
+    : 'with-driver';
+  const images = mapUploadedImages(files);
+
+  const rental = await RentalVehicle.create({
+    sellerId: req.user._id,
+    title,
+    name: title,
+    make: String(body.make || '').trim(),
+    model: String(body.model || '').trim(),
+    variant: String(body.variant || '').trim(),
+    year,
+    transmission: String(body.transmission || 'Automatic').trim(),
+    fuel: String(body.fuelType || 'petrol').trim(),
+    fuelType: String(body.fuelType || 'petrol').trim(),
+    category: String(body.category || 'Sedan').trim(),
+    type: String(body.category || 'Sedan').trim(),
+    color,
+    city,
+    selfDrivePrice: hasSelfDrive ? selfDrivePrice : null,
+    withDriverPrice: hasWithDriver ? withDriverPrice : null,
+    selfDriveRate: hasSelfDrive ? selfDrivePrice : null,
+    withDriverRate: hasWithDriver ? withDriverPrice : null,
+    pricePerDay: hasSelfDrive ? selfDrivePrice : withDriverPrice,
+    driverOption,
+    chauffeur: hasWithDriver,
+    description: String(body.description || '').trim(),
+    whatsappNumber: String(body.whatsappNumber || '').trim(),
+    image: images[0],
+    images,
+    status: 'available',
+    isReserved: false,
+  });
+
+  res.status(201).json({ status: 'success', rental });
+});
+
+exports.updateRental = catchAsync(async (req, res, next) => {
+  if (!req.user || req.user.role !== 'seller') {
+    cleanupUploads(req.files);
+    return next(new AppError('Only seller accounts can update rental listings.', 403));
+  }
+
+  const rental = await RentalVehicle.findById(req.params.id);
+  if (!rental || !rental.sellerId) {
+    cleanupUploads(req.files);
+    return next(new AppError('Rental not found.', 404));
+  }
+  if (rental.sellerId.toString() !== req.user._id.toString()) {
+    cleanupUploads(req.files);
+    return next(new AppError('Not authorized to modify this rental.', 403));
+  }
+
+  const body = req.body || {};
+  const files = req.files || [];
+  const updates = {};
+  let invalidMessage = null;
+
+  if (body.title !== undefined) {
+    const title = String(body.title).trim();
+    if (!title) invalidMessage = 'Rental title is required.';
+    else {
+      updates.title = title;
+      updates.name = title;
+    }
+  }
+  if (body.make !== undefined) updates.make = String(body.make).trim();
+  if (body.model !== undefined) updates.model = String(body.model).trim();
+  if (body.variant !== undefined) updates.variant = String(body.variant).trim();
+  if (body.year !== undefined) {
+    const year = Number(body.year);
+    if (!Number.isFinite(year) || year < 1980 || year > new Date().getFullYear() + 1) {
+      invalidMessage = 'A valid year is required.';
+    } else updates.year = year;
+  }
+  if (body.city !== undefined) {
+    const city = String(body.city).trim();
+    if (!city) invalidMessage = 'City is required.';
+    else updates.city = city;
+  }
+  if (body.category !== undefined) {
+    const category = String(body.category).trim();
+    updates.category = category;
+    updates.type = category;
+  }
+  if (body.transmission !== undefined) updates.transmission = String(body.transmission).trim();
+  if (body.fuelType !== undefined) {
+    updates.fuelType = String(body.fuelType).trim();
+    updates.fuel = updates.fuelType;
+  }
+  if (body.description !== undefined) updates.description = String(body.description).trim();
+  if (body.whatsappNumber !== undefined) updates.whatsappNumber = String(body.whatsappNumber).trim();
+  if (body.color !== undefined) {
+    const color = String(body.color).trim();
+    if (!ALLOWED_COLORS.includes(color)) invalidMessage = 'Invalid color selected.';
+    else updates.color = color;
+  }
+  if (body.status !== undefined) {
+    const status = String(body.status).trim().toLowerCase();
+    if (!RENTAL_STATUSES.includes(status)) invalidMessage = 'Invalid rental status.';
+    else {
+      updates.status = status;
+      if (status === 'available') {
+        updates.isReserved = false;
+        updates.reservedBookingId = null;
+      }
+    }
+  }
+
+  const currentSelf = rental.selfDrivePrice ?? rental.selfDriveRate;
+  const currentWithDriver = rental.withDriverPrice ?? rental.withDriverRate;
+  const nextSelf = body.selfDrivePrice !== undefined ? parseRate(body.selfDrivePrice) : currentSelf;
+  const nextWithDriver = body.withDriverPrice !== undefined ? parseRate(body.withDriverPrice) : currentWithDriver;
+
+  if (
+    (Number.isNaN(nextSelf) || (nextSelf !== null && nextSelf < 0)) ||
+    (Number.isNaN(nextWithDriver) || (nextWithDriver !== null && nextWithDriver < 0))
+  ) {
+    invalidMessage = 'Invalid rental price.';
+  } else {
+    const hasSelfDrive = nextSelf !== null && nextSelf > 0;
+    const hasWithDriver = nextWithDriver !== null && nextWithDriver > 0;
+    if (!hasSelfDrive && !hasWithDriver) {
+      invalidMessage = 'Enter a valid positive Self Drive or With Driver price.';
+    } else {
+      updates.selfDrivePrice = hasSelfDrive ? nextSelf : null;
+      updates.withDriverPrice = hasWithDriver ? nextWithDriver : null;
+      updates.selfDriveRate = hasSelfDrive ? nextSelf : null;
+      updates.withDriverRate = hasWithDriver ? nextWithDriver : null;
+      updates.pricePerDay = hasSelfDrive ? nextSelf : nextWithDriver;
+      updates.driverOption = hasSelfDrive && hasWithDriver
+        ? 'both'
+        : hasSelfDrive
+        ? 'self-drive'
+        : 'with-driver';
+      updates.chauffeur = hasWithDriver;
+    }
+  }
+
+  if (invalidMessage) {
+    cleanupUploads(files);
+    return next(new AppError(invalidMessage, 400));
+  }
+
+  if (body.keepImages !== undefined || files.length) {
+    let keepImages = null;
+    if (body.keepImages !== undefined) {
+      try {
+        const parsed = JSON.parse(body.keepImages);
+        if (!Array.isArray(parsed)) throw new Error('keepImages must be an array');
+        const existingUrls = (rental.images || []).map(normalizeImageValue).filter(Boolean);
+        keepImages = parsed
+          .map((item) => String(item || '').trim())
+          .filter((item) => existingUrls.includes(item));
+      } catch {
+        cleanupUploads(files);
+        return next(new AppError('Invalid image selection.', 400));
+      }
+    } else {
+      keepImages = (rental.images || []).map(normalizeImageValue).filter(Boolean);
+    }
+
+    const newImages = mapUploadedImages(files);
+    const finalImages = [...keepImages, ...newImages].slice(0, 10);
+
+    if (!finalImages.length) {
+      cleanupUploads(files);
+      return next(new AppError('At least one car photo is required.', 400));
+    }
+
+    const removed = (rental.images || []).filter((img) => !keepImages.includes(normalizeImageValue(img)));
+    removeStoredImages(removed);
+    updates.images = finalImages;
+    updates.image = finalImages[0];
+  }
+
+  Object.assign(rental, updates);
+  await rental.save();
+
+  res.status(200).json({ status: 'success', rental });
+});
+
+exports.updateRentalStatus = catchAsync(async (req, res, next) => {
+  if (!req.user || req.user.role !== 'seller') {
+    return next(new AppError('Only seller accounts can update rental status.', 403));
+  }
+
+  const rental = await RentalVehicle.findById(req.params.id);
+  if (!rental || !rental.sellerId) return next(new AppError('Rental not found.', 404));
+  if (rental.sellerId.toString() !== req.user._id.toString()) {
+    return next(new AppError('Not authorized to modify this rental.', 403));
+  }
+
+  const status = String((req.body || {}).status || '').trim().toLowerCase();
+  if (!RENTAL_STATUSES.includes(status)) {
+    return next(new AppError('Invalid rental status.', 400));
+  }
+
+  rental.status = status;
+  if (status === 'available') {
+    rental.isReserved = false;
+    rental.reservedBookingId = null;
+  }
+  await rental.save();
+
+  res.status(200).json({ status: 'success', rental });
+});
+
+exports.deleteRental = catchAsync(async (req, res, next) => {
+  if (!req.user || req.user.role !== 'seller') {
+    return next(new AppError('Only seller accounts can delete rental ads.', 403));
+  }
+
+  const rental = await RentalVehicle.findById(req.params.id);
+  if (!rental || !rental.sellerId) return next(new AppError('Rental not found.', 404));
+  if (rental.sellerId.toString() !== req.user._id.toString()) {
+    return next(new AppError('Not authorized to delete this rental.', 403));
+  }
+
+  removeStoredImages(rental.images);
+  await rental.deleteOne();
+
+  res.status(200).json({ status: 'success', message: 'Rental ad deleted.' });
+});

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { CarFront, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,7 +11,10 @@ import DateTimePicker from '../components/rentals/DateTimePicker';
 import RentalFilters from '../components/rentals/RentalFilters';
 import RentalVehicleCard from '../components/rentals/RentalVehicleCard';
 import BookingModal from '../components/rentals/BookingModal';
+import PostRentalModal from '../components/rentals/PostRentalModal';
 import TotalVehicleBadge from '../components/ui/TotalVehicleBadge';
+import { CITIES } from '../utils/formatters';
+import { getRentalImage, getRentalImages } from '../utils/rentalImage';
 import PromoTrustBanner from '../components/ui/PromoTrustBanner';
 import {
   BOOKING_TYPES,
@@ -50,8 +55,55 @@ function combine(date, time) {
 }
 
 const COUNTS = { colors: colorCounts(RENTAL_CARS) };
+const RENTAL_PLACEHOLDER =
+  'https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=800&q=70';
+
+function mapRentalToCar(rental) {
+  const reserved = rental.status !== 'available';
+  const selfDriveRate = Number(rental.selfDrivePrice ?? rental.selfDriveRate) || null;
+  const withDriverRate = Number(rental.withDriverPrice ?? rental.withDriverRate) || null;
+  const images = getRentalImages(rental);
+  const driverOption = rental.driverOption || (selfDriveRate && withDriverRate
+    ? 'both'
+    : selfDriveRate
+    ? 'self-drive'
+    : 'with-driver');
+
+  return {
+    id: rental._id,
+    name: rental.title,
+    title: rental.title,
+    make: rental.make,
+    model: rental.model,
+    variant: rental.variant,
+    year: rental.year,
+    type: rental.category,
+    transmission: rental.transmission || 'Automatic',
+    fuelType: rental.fuelType,
+    city: rental.city,
+    selfDriveRate,
+    withDriverRate,
+    pricePerDay: selfDriveRate || withDriverRate,
+    driverOption,
+    chauffeur: Boolean(withDriverRate),
+    description: rental.description,
+    whatsappNumber: rental.whatsappNumber,
+    image: getRentalImage(rental, images[0] || RENTAL_PLACEHOLDER),
+    images,
+    isReserved: reserved,
+    status: reserved ? 'reserved' : 'available',
+    rating: 4.8,
+    trips: 0,
+    seats: 5,
+    color: rental.color || '',
+  };
+}
 
 export default function CarRentalPage() {
+  const navigate = useNavigate();
+  const routerLocation = useLocation();
+  const { isAuthenticated, user } = useSelector((s) => s.auth);
+  const isSeller = Boolean(isAuthenticated && user && user.role === 'seller');
   const today = useMemo(() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
@@ -75,6 +127,11 @@ export default function CarRentalPage() {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [vehicleState, setVehicleState] = useState({});
+  const [selectedCity, setSelectedCity] = useState('Karachi');
+  const [viewMode, setViewMode] = useState('grid');
+  const [sortBy, setSortBy] = useState('Popular');
+  const [postRentalOpen, setPostRentalOpen] = useState(false);
+  const [rentalAds, setRentalAds] = useState([]);
   const resultsRef = useRef(null);
 
   useEffect(() => {
@@ -96,9 +153,30 @@ export default function CarRentalPage() {
     };
   }, []);
 
+  const loadRentalAds = () => {
+    api
+      .get('/rentals')
+      .then(({ data }) => setRentalAds((data.rentals || []).map(mapRentalToCar)))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadRentalAds();
+  }, []);
+
+  const cityFromLocation = (selected) => {
+    const address = selected?.address;
+    if (!address) return null;
+    return (
+      CITIES.filter((city) => city !== 'Other').find((city) =>
+        new RegExp(`\\b${city}\\b`, 'i').test(address)
+      ) || null
+    );
+  };
+
   const cars = useMemo(
-    () =>
-      RENTAL_CARS.map((car) => {
+    () => [
+      ...RENTAL_CARS.map((car) => {
         const state = vehicleState[car.id];
         if (!state) return car;
         const reserved = Boolean(state.isReserved) || state.status === 'reserved';
@@ -109,7 +187,14 @@ export default function CarRentalPage() {
           status: reserved ? 'reserved' : 'available',
         };
       }),
-    [vehicleState]
+      ...rentalAds.map((ad) => {
+        const state = vehicleState[ad.id];
+        if (!state) return ad;
+        const reserved = Boolean(state.isReserved) || state.status === 'reserved';
+        return { ...ad, isReserved: reserved, status: reserved ? 'reserved' : 'available' };
+      }),
+    ],
+    [vehicleState, rentalAds]
   );
 
   const handleBooked = (car) => {
@@ -165,6 +250,20 @@ export default function CarRentalPage() {
     });
   }, [filters, cars]);
 
+  const sortedFilteredCars = useMemo(() => {
+    const list = [...filteredCars];
+    if (sortBy === 'Newest') {
+      list.sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
+    } else if (sortBy === 'Price: Low to High') {
+      list.sort((a, b) => (rateFor(a, filters.bookingType) || 0) - (rateFor(b, filters.bookingType) || 0));
+    } else if (sortBy === 'Price: High to Low') {
+      list.sort((a, b) => (rateFor(b, filters.bookingType) || 0) - (rateFor(a, filters.bookingType) || 0));
+    } else {
+      list.sort((a, b) => Number(b.trips || 0) - Number(a.trips || 0));
+    }
+    return list;
+  }, [filteredCars, sortBy, filters.bookingType]);
+
   const handlePickupChange = (date, time) => {
     setPickup({ date, time });
     if (combine(date, time) >= combine(dropoff.date, dropoff.time)) {
@@ -181,6 +280,8 @@ export default function CarRentalPage() {
 
   const handleLocationChange = (selected) => {
     setLocation(selected);
+    const detectedCity = cityFromLocation(selected);
+    if (detectedCity) setSelectedCity(detectedCity);
     if (selected) {
       setLocationWarning(false);
       if (pendingBooking) {
@@ -191,6 +292,15 @@ export default function CarRentalPage() {
   };
 
   const handleBook = (car, mode) => {
+    if (!isAuthenticated) {
+      const from = `${routerLocation.pathname}${routerLocation.search}`;
+      navigate(`/login?redirect=${encodeURIComponent(from)}`, { state: { from } });
+      return;
+    }
+    if (user?.role !== 'buyer') {
+      toast.error('Only buyer accounts can book rental cars. Please log in with a buyer account.');
+      return;
+    }
     if (!location?.address) {
       setPendingBooking({ car, mode });
       openLocation(true);
@@ -201,6 +311,8 @@ export default function CarRentalPage() {
 
   const handleLocationSubmit = (selected) => {
     setLocation(selected);
+    const detectedCity = cityFromLocation(selected);
+    if (detectedCity) setSelectedCity(detectedCity);
     setLocationOpen(false);
     setLocationWarning(false);
     if (pendingBooking) {
@@ -412,6 +524,121 @@ export default function CarRentalPage() {
 
         <PromoTrustBanner className="mt-6" />
 
+        {isSeller && (
+          <div className="mt-6 flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold leading-snug text-[#1a1a1a] sm:text-xl">
+                {filteredCars.length} Cars Available for Rent in {selectedCity || 'All Cities'}
+              </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-gray-500">Tags</span>
+                <span className="bg-gray-100 text-gray-700 rounded-full px-3 py-1 text-xs flex items-center gap-1.5">
+                  <select
+                    aria-label="Filter by city"
+                    value={selectedCity || ''}
+                    onChange={(e) => setSelectedCity(e.target.value)}
+                    className="cursor-pointer appearance-none bg-transparent font-medium outline-none"
+                  >
+                    <option value="">All Cities</option>
+                    {CITIES.filter((city) => city !== 'Other').map((city) => (
+                      <option key={city} value={city}>{city}</option>
+                    ))}
+                  </select>
+                  {selectedCity && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCity('')}
+                      aria-label="Remove city filter"
+                      className="text-gray-500 transition-colors hover:text-gray-900"
+                    >
+                      <ClosePillIcon />
+                    </button>
+                  )}
+                </span>
+                <span className="bg-gray-100 text-gray-700 rounded-full px-3 py-1 text-xs flex items-center gap-1.5">
+                  <span>{filters.status === 'available' ? 'Available Now' : filters.status === 'booked' ? 'Booked' : 'All Statuses'}</span>
+                  <button
+                    type="button"
+                    onClick={() => setFilters({ ...filters, status: '' })}
+                    aria-label="Remove availability filter"
+                    className="text-gray-500 transition-colors hover:text-gray-900"
+                  >
+                    <ClosePillIcon />
+                  </button>
+                </span>
+                <span className="bg-gray-100 text-gray-700 rounded-full px-3 py-1 text-xs flex items-center gap-1.5">
+                  <span>
+                    {filters.makes.length === 0
+                      ? 'All Makes'
+                      : filters.makes.length === 1
+                      ? filters.makes[0]
+                      : `${filters.makes.length} Makes`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setFilters({ ...filters, makes: [] })}
+                    aria-label="Remove make filter"
+                    className="text-gray-500 transition-colors hover:text-gray-900"
+                  >
+                    <ClosePillIcon />
+                  </button>
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="border border-gray-200 rounded-lg flex items-center overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  aria-label="Grid view"
+                  aria-pressed={viewMode === 'grid'}
+                  className={`flex h-9 w-9 items-center justify-center transition-colors ${
+                    viewMode === 'grid' ? 'bg-orange-50 text-[#ff9500]' : 'bg-white text-gray-500 hover:bg-gray-50'
+                  }`}
+                >
+                  <GridViewIcon active={viewMode === 'grid'} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  aria-label="List view"
+                  aria-pressed={viewMode === 'list'}
+                  className={`flex h-9 w-9 items-center justify-center transition-colors ${
+                    viewMode === 'list' ? 'bg-orange-50 text-[#ff9500]' : 'bg-white text-gray-500 hover:bg-gray-50'
+                  }`}
+                >
+                  <ListViewIcon />
+                </button>
+              </div>
+
+              <div className="relative border border-gray-200 rounded-lg px-3 py-2 text-sm flex items-center gap-1.5">
+                <span className="text-gray-500">Sort by:</span>
+                <span className="font-semibold text-[#1a1a1a]">{sortBy}</span>
+                <SortChevronIcon />
+                <select
+                  aria-label="Sort by"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                >
+                  {['Popular', 'Newest', 'Price: Low to High', 'Price: High to Low'].map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPostRentalOpen(true)}
+                className="bg-[#ff9500] hover:bg-[#e68600] text-white font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5 transition-colors"
+              >
+                <PlusPillIcon /> Post Rental Ad
+              </button>
+            </div>
+          </div>
+        )}
+
         <section ref={resultsRef} className="mt-8 w-full">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <button
@@ -441,9 +668,9 @@ export default function CarRentalPage() {
             <div className="w-full flex-1">
               {filteredCars.length > 0 ? (
                 <>
-                  <div className="grid w-full grid-cols-1 gap-6 md:grid-cols-2">
-                    {filteredCars.map((car) => (
-                      <RentalVehicleCard key={car.id} car={car} onBook={handleBook} />
+                  <div className={`grid w-full grid-cols-1 gap-6 ${viewMode === 'list' ? '' : 'md:grid-cols-2'}`}>
+                    {sortedFilteredCars.map((car) => (
+                      <RentalVehicleCard key={car.id} car={car} onBook={handleBook} viewMode={viewMode} />
                     ))}
                   </div>
              
@@ -526,7 +753,96 @@ export default function CarRentalPage() {
           onClose={() => setBooking(null)}
         />
       )}
+
+      {isSeller && postRentalOpen && (
+        <PostRentalModal
+          onClose={() => setPostRentalOpen(false)}
+          onCreate={(rental) => {
+            if (rental) setRentalAds((prev) => [mapRentalToCar(rental), ...prev]);
+            loadRentalAds();
+            setPostRentalOpen(false);
+            toast.success('Rental ad posted successfully');
+            scrollToResults();
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function ClosePillIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  );
+}
+
+function GridViewIcon({ active }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill={active ? '#ff9500' : 'none'} stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="3" y="3" width="7.5" height="7.5" rx="1.5" />
+      <rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" />
+      <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" />
+      <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" />
+    </svg>
+  );
+}
+
+function ListViewIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <path d="M9 6h12M9 12h12M9 18h12" />
+      <circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function SortChevronIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#6b7280"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="pointer-events-none shrink-0"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+function PlusPillIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      className="shrink-0"
+      aria-hidden="true"
+    >
+      <path d="M12 5v14M5 12h14" />
+    </svg>
   );
 }
 

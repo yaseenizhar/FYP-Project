@@ -1,10 +1,11 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { LayoutDashboard, Car, User, MessageCircle, PlusCircle, ChevronRight } from 'lucide-react';
+import { LayoutDashboard, Car, CalendarDays, User, MessageCircle, PlusCircle, ChevronRight } from 'lucide-react';
 import { useSelector } from 'react-redux';
 
 const navItems = [
   { to: '/dashboard',          icon: LayoutDashboard, label: 'Overview',    end: true },
   { to: '/dashboard/vehicles', icon: Car,              label: 'My Listings'          },
+  { to: '/dashboard/rentals',  icon: CalendarDays,     label: 'My Rental Listings'   },
   { to: '/dashboard/profile',  icon: User,             label: 'Profile'              },
   { to: '/chat',               icon: MessageCircle,    label: 'Messages'             },
 ];

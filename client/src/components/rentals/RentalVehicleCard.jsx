@@ -1,17 +1,8 @@
 import { useState } from 'react';
 import { CarFront, Fuel, Gauge, Lock, Snowflake, Star, Users } from 'lucide-react';
+import ColorPill from './ColorPill';
 
 const pkr = (n) => `PKR ${Number(n).toLocaleString('en-PK')}`;
-
-const COLOR_DOT = {
-  Black: 'bg-[#111827]',
-  White: 'bg-white border border-slate-400',
-  Grey: 'bg-slate-400',
-  Gray: 'bg-slate-400',
-  Silver: 'bg-slate-300',
-  Red: 'bg-red-600',
-  Blue: 'bg-blue-600',
-};
 
 const normalize = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -58,14 +49,29 @@ function imageBadgeFor(car) {
   return mapped;
 }
 
-export default function RentalVehicleCard({ car, onBook }) {
+export default function RentalVehicleCard({ car, onBook, viewMode = 'grid' }) {
   const [imgFailed, setImgFailed] = useState(false);
   const reserved = Boolean(car.isReserved) || car.status === 'reserved';
   const imageBadge = imageBadgeFor(car);
+  const hasSelfDrive = Number(car.selfDriveRate) > 0;
+  const hasWithDriver = Number(car.withDriverRate) > 0;
+  const isList = viewMode === 'list';
 
   return (
-    <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5">
-      <div className="relative h-48 w-full overflow-hidden rounded-lg bg-slate-50 sm:h-52">
+    <article
+      className={
+        isList
+          ? 'flex flex-col md:flex-row items-stretch overflow-hidden rounded-2xl border border-slate-200 bg-white'
+          : 'flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5'
+      }
+    >
+      <div
+        className={
+          isList
+            ? 'relative w-full h-52 md:h-auto md:min-h-[210px] md:w-72 lg:w-80 shrink-0 bg-slate-100 overflow-hidden flex items-center justify-center'
+            : 'relative h-48 w-full overflow-hidden rounded-lg bg-slate-50 sm:h-52'
+        }
+      >
         {reserved && (
           <div className="pointer-events-none absolute right-0 top-0 z-20 h-[100px] w-[100px] overflow-hidden" aria-hidden="true">
             <div className="absolute right-[-35px] top-[20px] w-[140px] rotate-45 bg-[#b91c1c] py-1 text-center text-[11px] font-bold uppercase leading-tight tracking-wide text-white shadow-md">
@@ -536,23 +542,23 @@ export default function RentalVehicleCard({ car, onBook }) {
             alt={car.name}
             loading="lazy"
             onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover"
+            className={
+              isList
+                ? 'h-full w-full bg-slate-50 object-contain p-2 md:absolute md:inset-0'
+                : 'h-full w-full object-cover'
+            }
           />
         )}
       </div>
 
-      <div className="mt-4 flex flex-1 flex-col">
+      <div className={isList ? 'flex flex-1 min-w-0 flex-col p-5' : 'mt-4 flex flex-1 flex-col'}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-[17px] font-semibold leading-snug text-slate-900">{car.name}</h3>
             <p className="mt-0.5 text-sm text-slate-500">
               {car.year} <span className="text-slate-300">·</span> {car.make} <span className="text-slate-300">·</span> {car.type}
             </p>
-            {car.color && (
-              <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50/90 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${COLOR_DOT[car.color] || 'bg-slate-900'}`} aria-hidden="true" /> {car.color}
-              </span>
-            )}
+            <ColorPill color={car.color} />
           </div>
           {reserved ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-[#b91c1c]">
@@ -585,23 +591,27 @@ export default function RentalVehicleCard({ car, onBook }) {
             </div>
           </div>
         ) : (
-          <div className="mt-auto grid grid-cols-2 gap-3 pt-5">
-            <button
-              type="button"
-              onClick={() => onBook(car, 'Self Drive')}
-              className="flex flex-col items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-center transition-colors hover:border-amber-400 hover:bg-amber-50/40"
-            >
-              <span className="text-[13px] font-semibold text-slate-900">Self Drive</span>
-              <span className="mt-0.5 text-[11px] font-medium text-slate-500">{pkr(car.selfDriveRate)}/day</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onBook(car, 'With Driver')}
-              className="flex flex-col items-center justify-center rounded-lg bg-amber-500 px-3 py-2.5 text-center text-white transition-colors hover:bg-amber-600"
-            >
-              <span className="text-[13px] font-semibold">With Driver</span>
-              <span className="mt-0.5 text-[11px] font-medium text-amber-100">{pkr(car.withDriverRate)}/day</span>
-            </button>
+          <div className={`mt-auto grid gap-3 pt-5 ${hasSelfDrive && hasWithDriver ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {hasSelfDrive && (
+              <button
+                type="button"
+                onClick={() => onBook(car, 'Self Drive')}
+                className="flex flex-col items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-center transition-colors hover:border-amber-400 hover:bg-amber-50/40"
+              >
+                <span className="text-[13px] font-semibold text-slate-900">Self Drive</span>
+                <span className="mt-0.5 text-[11px] font-medium text-slate-500">{pkr(car.selfDriveRate)}/day</span>
+              </button>
+            )}
+            {hasWithDriver && (
+              <button
+                type="button"
+                onClick={() => onBook(car, 'With Driver')}
+                className="flex flex-col items-center justify-center rounded-lg bg-amber-500 px-3 py-2.5 text-center text-white transition-colors hover:bg-amber-600"
+              >
+                <span className="text-[13px] font-semibold">With Driver</span>
+                <span className="mt-0.5 text-[11px] font-medium text-amber-100">{pkr(car.withDriverRate)}/day</span>
+              </button>
+            )}
           </div>
         )}
       </div>

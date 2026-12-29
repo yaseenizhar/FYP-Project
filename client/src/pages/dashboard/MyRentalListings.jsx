@@ -1,0 +1,296 @@
+import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { CalendarDays, CheckCircle, Clock, Pencil, Plus, Trash2, XCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import api from '../../utils/axios';
+import Modal from '../../components/ui/Modal';
+import Button from '../../components/ui/Button';
+import PostRentalModal from '../../components/rentals/PostRentalModal';
+import EditRentalModal from '../../components/rentals/EditRentalModal';
+import ColorPill from '../../components/rentals/ColorPill';
+import { formatPrice } from '../../utils/formatters';
+import { getRentalImage } from '../../utils/rentalImage';
+
+const STATUS_CFG = {
+  available: { label: 'Available', bg: '#f0fdf4', color: '#16a34a', border: '#bbf7d0', icon: CheckCircle },
+  reserved: { label: 'Reserved', bg: '#fffbeb', color: '#d97706', border: '#fde68a', icon: Clock },
+  booked: { label: 'Booked', bg: '#fef2f2', color: '#dc2626', border: '#fecaca', icon: XCircle },
+};
+
+const DRIVER_LABEL = {
+  'self-drive': 'Self Drive',
+  'with-driver': 'With Driver',
+  both: 'Self Drive / With Driver',
+};
+
+function driverLabel(rental) {
+  const self = Number(rental.selfDrivePrice ?? rental.selfDriveRate) > 0;
+  const driver = Number(rental.withDriverPrice ?? rental.withDriverRate) > 0;
+  if (self && driver) return 'Self Drive / With Driver';
+  if (self) return 'Self Drive';
+  if (driver) return 'With Driver';
+  return DRIVER_LABEL[rental.driverOption] || 'Self Drive';
+}
+
+function RentalThumbnail({ listing }) {
+  const src = getRentalImage(listing);
+  const [failed, setFailed] = useState(false);
+
+  const boxStyle = {
+    width: 92,
+    height: 68,
+    objectFit: 'cover',
+    borderRadius: 12,
+    flexShrink: 0,
+    display: 'block',
+    background: '#f1f5f9',
+  };
+
+  if (!src) {
+    return (
+      <div
+        style={{ ...boxStyle, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: 10, fontWeight: 600, textAlign: 'center', padding: 4 }}
+        title={`No uploaded image on ${listing.title}`}
+      >
+        No photo
+      </div>
+    );
+  }
+
+  if (failed) {
+    return (
+      <div
+        style={{ ...boxStyle, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#b91c1c', fontSize: 10, fontWeight: 600, textAlign: 'center', padding: 4, border: '1px solid #fecaca' }}
+        title={`Broken image URL: ${src}`}
+      >
+        Image unavailable
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={listing.title}
+      onError={() => {
+        console.warn(`[rental-thumbnail] failed to load uploaded image for "${listing.title}": ${src}`);
+        setFailed(true);
+      }}
+      style={boxStyle}
+    />
+  );
+}
+
+export default function MyRentalListings() {
+  const [rentals, setRentals] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
+
+  const refresh = () => {
+    api
+      .get('/rentals/my-listings')
+      .then(({ data }) => setRentals(data.rentals || []))
+      .catch(() => toast.error('Failed to load rental listings'))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  const handleStatusChange = async (id, status) => {
+    setUpdatingId(id);
+    try {
+      await api.patch(`/rentals/${id}/status`, { status });
+      toast.success(`Rental marked as ${STATUS_CFG[status].label.toLowerCase()}`);
+      refresh();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update status');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await api.delete(`/rentals/${deleteTarget._id}`);
+      toast.success('Rental ad deleted');
+      setDeleteTarget(null);
+      refresh();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete rental ad');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <h1 style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', fontFamily: 'Sora, sans-serif', margin: 0 }}>
+            My Rental Listings
+          </h1>
+          <p style={{ fontSize: 13, color: '#64748b', margin: '4px 0 0' }}>
+            Manage the cars you have listed for rent.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setModalOpen(true)}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#ff9500', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer', transition: 'background 0.15s' }}
+          onMouseEnter={e => e.currentTarget.style.background = '#e68600'}
+          onMouseLeave={e => e.currentTarget.style.background = '#ff9500'}
+        >
+          <Plus size={15} /> Add Rental Car
+        </button>
+      </div>
+
+      {loading ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {Array(3).fill(0).map((_, i) => (
+            <div key={i} style={{ height: 96, background: '#f8fafc', borderRadius: 16, animation: 'pulse 1.5s ease-in-out infinite' }} />
+          ))}
+        </div>
+      ) : rentals.length === 0 ? (
+        <div style={{ background: '#fff', borderRadius: 20, border: '1px solid #f1f5f9', padding: '64px 24px', textAlign: 'center', boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}>
+          <div style={{ width: 56, height: 56, borderRadius: 16, background: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px', color: '#ff9500' }}>
+            <CalendarDays size={26} />
+          </div>
+          <p style={{ fontSize: 15, fontWeight: 700, color: '#334155', marginBottom: 6 }}>No rental cars posted yet</p>
+          <p style={{ fontSize: 13, color: '#94a3b8', marginBottom: 20 }}>
+            Upload photos of your car and start earning with AutoMarket rentals.
+          </p>
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#ff9500', color: '#fff', border: 'none', borderRadius: 12, padding: '10px 20px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+          >
+            <Plus size={14} /> Add Rental Car
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {rentals.map((rental, index) => {
+            const s = STATUS_CFG[rental.status] || STATUS_CFG.available;
+            const StatusIcon = s.icon;
+            return (
+              <motion.div
+                key={rental._id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.04 }}
+                style={{ background: '#fff', borderRadius: 16, border: '1px solid #f1f5f9', padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
+              >
+                <RentalThumbnail key={getRentalImage(rental)} listing={rental} />
+
+                <div style={{ flex: 1, minWidth: 180 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a' }}>{rental.title}</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 20, background: s.bg, color: s.color, border: `1px solid ${s.border}` }}>
+                      <StatusIcon size={11} /> {s.label}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 12, color: '#64748b' }}>
+                    {Number(rental.selfDrivePrice ?? rental.selfDriveRate) > 0 && (
+                      <span style={{ fontWeight: 700, color: '#ff9500', fontSize: 13 }}>
+                        Self Drive {formatPrice(rental.selfDrivePrice ?? rental.selfDriveRate)}/day
+                      </span>
+                    )}
+                    {Number(rental.withDriverPrice ?? rental.withDriverRate) > 0 && (
+                      <span style={{ fontWeight: 700, color: '#ff9500', fontSize: 13 }}>
+                        With Driver {formatPrice(rental.withDriverPrice ?? rental.withDriverRate)}/day
+                      </span>
+                    )}
+                    <span>{rental.city}</span>
+                    <span>{driverLabel(rental)}</span>
+                    {rental.year && <span>{rental.year}</span>}
+                  </div>
+                  <div className="mt-1.5">
+                    <ColorPill color={rental.color} />
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
+                  <select
+                    aria-label={`Status for ${rental.title}`}
+                    value={rental.status}
+                    disabled={updatingId === rental._id}
+                    onChange={(e) => handleStatusChange(rental._id, e.target.value)}
+                    style={{ padding: '7px 10px', borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', fontSize: 12, fontWeight: 600, color: '#374151', cursor: 'pointer', outline: 'none' }}
+                  >
+                    <option value="available">Available</option>
+                    <option value="reserved">Reserved</option>
+                    <option value="booked">Booked</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(rental)}
+                    title="Edit rental ad"
+                    aria-label={`Edit ${rental.title}`}
+                    style={{ width: 34, height: 34, borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#475569', transition: 'all 0.15s' }}
+                    onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
+                    onMouseLeave={e => e.currentTarget.style.background = '#fff'}
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(rental)}
+                    title="Delete rental ad"
+                    aria-label={`Delete ${rental.title}`}
+                    style={{ width: 34, height: 34, borderRadius: 8, border: '1px solid #fecaca', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#ef4444', transition: 'all 0.15s' }}
+                    onMouseEnter={e => e.currentTarget.style.background = '#fef2f2'}
+                    onMouseLeave={e => e.currentTarget.style.background = '#fff'}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
+
+      {modalOpen && (
+        <PostRentalModal
+          onClose={() => setModalOpen(false)}
+          onCreate={() => {
+            setModalOpen(false);
+            toast.success('Rental ad posted successfully');
+            refresh();
+          }}
+        />
+      )}
+
+      {editing && (
+        <EditRentalModal
+          listing={editing}
+          onClose={() => setEditing(null)}
+          onSave={(updated) => {
+            setRentals((prev) => prev.map((item) => (item._id === updated._id ? updated : item)));
+            setEditing(null);
+            toast.success('Rental listing updated');
+          }}
+        />
+      )}
+
+      <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Delete Rental Ad">
+        <p style={{ fontSize: 14, color: '#475569', marginBottom: 20 }}>
+          Are you sure you want to delete <strong>{deleteTarget?.title}</strong>? This cannot be undone.
+        </p>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <Button variant="outline" style={{ flex: 1 }} onClick={() => setDeleteTarget(null)}>Cancel</Button>
+          <Button variant="danger" style={{ flex: 1 }} onClick={handleDelete} loading={deleting}>Delete</Button>
+        </div>
+      </Modal>
+
+      <style>{`@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }`}</style>
+    </div>
+  );
+}

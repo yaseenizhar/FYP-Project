@@ -27,6 +27,7 @@ const ChatPage          = lazy(() => import('./pages/chat/ChatPage'));
 const DashboardLayout   = lazy(() => import('./pages/dashboard/DashboardLayout'));
 const DashboardOverview = lazy(() => import('./pages/dashboard/DashboardOverview'));
 const MyListings        = lazy(() => import('./pages/dashboard/MyListings'));
+const MyRentalListings  = lazy(() => import('./pages/dashboard/MyRentalListings'));
 const ProfileSettings   = lazy(() => import('./pages/dashboard/ProfileSettings'));
 const AdminLayout       = lazy(() => import('./pages/admin/AdminLayout'));
 const AdminOverview     = lazy(() => import('./pages/admin/AdminOverview'));
@@ -78,6 +79,7 @@ export default function App() {
             }>
               <Route index          element={<DashboardOverview />} />
               <Route path="vehicles" element={<MyListings />} />
+              <Route path="rentals"  element={<MyRentalListings />} />
               <Route path="profile"  element={<ProfileSettings />} />
             </Route>
 

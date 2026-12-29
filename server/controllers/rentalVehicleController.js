@@ -1,6 +1,7 @@
 const RentalVehicle = require('../models/RentalVehicle');
 const RentalBooking = require('../models/RentalBooking');
 const catchAsync = require('../utils/catchAsync');
+const AppError = require('../utils/appError');
 
 const ACTIVE_BOOKING = {
   $or: [
@@ -73,4 +74,59 @@ exports.getRentalVehicles = catchAsync(async (req, res) => {
       status: v.status || 'available',
     })),
   });
+});
+
+exports.createRentalVehicle = catchAsync(async (req, res, next) => {
+  if (!req.user || req.user.role !== 'seller') {
+    return next(new AppError('Only seller accounts can post rental ads.', 403));
+  }
+
+  const {
+    name,
+    title,
+    make,
+    model,
+    year,
+    type,
+    city,
+    color,
+    transmission,
+    seats,
+    selfDriveRate,
+    withDriverRate,
+    image,
+  } = req.body || {};
+
+  const carName = String(name || title || '').trim();
+  if (!carName) return next(new AppError('Car name is required.', 400));
+
+  const selfRate = Number(selfDriveRate);
+  if (!Number.isFinite(selfRate) || selfRate <= 0) {
+    return next(new AppError('A valid self-drive daily rate is required.', 400));
+  }
+  const driverRate = Number(withDriverRate);
+
+  const slug = `rental-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const vehicle = await RentalVehicle.create({
+    id: slug,
+    slug,
+    name: carName,
+    title: carName,
+    make: String(make || '').trim(),
+    model: String(model || '').trim(),
+    year: Number(year) || undefined,
+    type: String(type || '').trim(),
+    city: String(city || '').trim(),
+    color: String(color || '').trim(),
+    transmission: String(transmission || '').trim(),
+    seats: seats ? Number(seats) : undefined,
+    selfDriveRate: selfRate,
+    withDriverRate: Number.isFinite(driverRate) && driverRate > 0 ? driverRate : selfRate,
+    image: String(image || '').trim(),
+    isReserved: false,
+    status: 'available',
+    seller: req.user._id,
+  });
+
+  res.status(201).json({ status: 'success', vehicle });
 });

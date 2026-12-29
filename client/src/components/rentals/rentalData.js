@@ -311,7 +311,9 @@ export const RENTAL_CARS = [
 ];
 
 export function rateFor(car, bookingType) {
-  return bookingType === 'Self Drive' ? car.selfDriveRate : car.withDriverRate;
+  const selfDriveRate = Number(car.selfDriveRate) || 0;
+  const withDriverRate = Number(car.withDriverRate) || 0;
+  return bookingType === 'Self Drive' ? selfDriveRate || withDriverRate : withDriverRate || selfDriveRate;
 }
 
 export function typeCounts(cars = RENTAL_CARS) {
