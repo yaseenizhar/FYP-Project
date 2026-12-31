@@ -39,7 +39,7 @@ async function releaseReservedVehicle(booking) {
     if (booking.vehicleId) filters.push({ slug: booking.vehicleId, reservedBookingId: null });
     const result = await RentalVehicle.updateMany(
       { $or: filters },
-      { $set: { isReserved: false, status: 'available', reservedBookingId: null, reservedAt: null } }
+      { $set: { isReserved: false, status: 'available', hasActiveBooking: false, reservedBookingId: null, reservedAt: null } }
     );
     if (result.modifiedCount) {
       console.log(`[rental-booking] released ${result.modifiedCount} vehicle(s) after booking ${booking._id} was deleted`);

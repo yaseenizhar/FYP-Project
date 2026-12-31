@@ -34,18 +34,19 @@ async function generateUniqueRentalSlug(make, model, year) {
 }
 
 async function applyRentalStatus(rental, status) {
-  const previousBookingId = rental.reservedBookingId;
-  rental.status = status;
   if (status === 'available') {
-    rental.isReserved = false;
-    rental.reservedBookingId = null;
-    rental.reservedAt = null;
-    if (previousBookingId) {
-      await RentalBooking.updateOne({ _id: previousBookingId }, { $set: { status: 'cancelled' } });
+    if (rental.reservedBookingId) {
+      await RentalBooking.updateOne({ _id: rental.reservedBookingId }, { $set: { status: 'cancelled' } });
     }
-  } else {
-    rental.isReserved = true;
+    return {
+      status: 'available',
+      isReserved: false,
+      hasActiveBooking: false,
+      reservedBookingId: null,
+      reservedAt: null,
+    };
   }
+  return { status, isReserved: true };
 }
 const ALLOWED_COLORS = ['White', 'Silver', 'Grey', 'Black', 'Beige'];
 const ALLOWED_BADGES = [
@@ -109,7 +110,26 @@ function parseRate(value) {
 }
 
 exports.getRentals = catchAsync(async (req, res) => {
-  const rentals = await RentalVehicle.find({ sellerId: { $exists: true, $ne: null } })
+  const filter = { sellerId: { $exists: true, $ne: null } };
+  const rawColor = String(req.query.color || '').trim();
+  if (rawColor) {
+    const escaped = rawColor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const colorRegex = new RegExp(`^${escaped}$`, 'i');
+    const aliases = rawColor.toLowerCase() === 'grey' || rawColor.toLowerCase() === 'gray'
+      ? [colorRegex, /^gray$/i, /^grey$/i]
+      : [colorRegex];
+    filter.$or = [{ color: { $in: aliases } }, { availableColors: { $in: aliases } }];
+  }
+  const rawStatus = String(req.query.status || '').trim();
+  if (rawStatus) {
+    const normalizedStatus = normalizeRentalStatus(rawStatus);
+    if (!normalizedStatus) {
+      return res.status(200).json({ status: 'success', count: 0, rentals: [] });
+    }
+    filter.status = new RegExp(`^${normalizedStatus}$`, 'i');
+  }
+
+  const rentals = await RentalVehicle.find(filter)
     .sort({ createdAt: -1 })
     .lean();
   res.status(200).json({
@@ -314,10 +334,9 @@ exports.updateRental = catchAsync(async (req, res, next) => {
       }
       updates.status = status;
       updates.isReserved = status !== 'available';
-      if (status === 'available') {
-        updates.reservedBookingId = null;
-        updates.reservedAt = null;
-      }
+      updates.hasActiveBooking = false;
+      updates.reservedBookingId = null;
+      updates.reservedAt = null;
     }
   }
 
@@ -406,14 +425,19 @@ exports.updateRentalStatus = catchAsync(async (req, res, next) => {
   }
 
   const status = normalizeRentalStatus((req.body || {}).status);
-  if (!status) {
+  if (!status || !RENTAL_STATUSES.includes(status)) {
     return next(new AppError('Invalid rental status.', 400));
   }
 
-  await applyRentalStatus(rental, status);
-  await rental.save();
+  const updates = await applyRentalStatus(rental, status);
+  const updated = await RentalVehicle.findOneAndUpdate(
+    { _id: rental._id, sellerId: req.user._id },
+    { $set: updates },
+    { runValidators: true, new: true }
+  );
+  if (!updated) return next(new AppError('Rental not found.', 404));
 
-  res.status(200).json({ status: 'success', rental });
+  res.status(200).json({ status: 'success', rental: updated });
 });
 
 exports.completeRentalTrip = catchAsync(async (req, res, next) => {
@@ -426,14 +450,14 @@ exports.completeRentalTrip = catchAsync(async (req, res, next) => {
   if (rental.sellerId.toString() !== req.user._id.toString()) {
     return next(new AppError('Not authorized to modify this rental.', 403));
   }
-  if (String(rental.status || '').trim().toLowerCase() !== 'booked') {
-    return next(new AppError('Only booked rentals can complete a trip.', 400));
+  if (String(rental.status || '').trim().toLowerCase() !== 'booked' || rental.hasActiveBooking !== true) {
+    return next(new AppError('Trip can only be completed for bookings made through the Booking Summary form.', 400));
   }
 
   const updated = await RentalVehicle.findOneAndUpdate(
-    { _id: rental._id, sellerId: req.user._id, status: 'booked' },
+    { _id: rental._id, sellerId: req.user._id, status: 'booked', hasActiveBooking: true },
     {
-      $set: { status: 'available', isReserved: false, reservedBookingId: null, reservedAt: null },
+      $set: { status: 'available', isReserved: false, hasActiveBooking: false, reservedBookingId: null, reservedAt: null },
       $inc: { completedTrips: 1 },
     },
     { new: true }

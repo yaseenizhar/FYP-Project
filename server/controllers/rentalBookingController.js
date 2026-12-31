@@ -187,6 +187,7 @@ Thank you for choosing AutoMarket! We appreciate your trust. Wishing you a safe 
         $set: {
           isReserved: true,
           status: 'booked',
+          hasActiveBooking: true,
           reservedBookingId: booking._id,
           reservedAt: new Date(),
         },
@@ -209,6 +210,7 @@ Thank you for choosing AutoMarket! We appreciate your trust. Wishing you a safe 
         $set: {
           isReserved: true,
           status: 'booked',
+          hasActiveBooking: true,
           reservedBookingId: booking._id,
           reservedAt: new Date(),
         },
@@ -262,7 +264,7 @@ exports.deleteRentalBooking = catchAsync(async (req, res, next) => {
   if (booking.vehicleId) releaseFilter.push({ slug: booking.vehicleId, reservedBookingId: null });
   const released = await RentalVehicle.updateMany(
     { $or: releaseFilter },
-    { $set: { isReserved: false, status: 'available', reservedBookingId: null, reservedAt: null } }
+    { $set: { isReserved: false, status: 'available', hasActiveBooking: false, reservedBookingId: null, reservedAt: null } }
   );
 
   res.status(200).json({

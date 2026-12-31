@@ -30,8 +30,9 @@ async function syncReservations() {
     const hasActiveBooking = Boolean(linkedBooking);
     const markedReserved =
       v.isReserved === true || v.status === 'reserved' || v.status === 'booked' || Boolean(v.reservedBookingId);
+    const hasRealBookingFlag = v.hasActiveBooking === true || Boolean(v.reservedBookingId);
 
-    if (markedReserved && !hasActiveBooking) {
+    if (markedReserved && !hasActiveBooking && hasRealBookingFlag) {
       toRelease.push(v._id);
     } else if (!v.isReserved && hasActiveBooking) {
       toReserve.push({
@@ -46,7 +47,7 @@ async function syncReservations() {
   if (toRelease.length) {
     await RentalVehicle.updateMany(
       { _id: { $in: toRelease } },
-      { $set: { isReserved: false, status: 'available', reservedBookingId: null, reservedAt: null } }
+      { $set: { isReserved: false, status: 'available', hasActiveBooking: false, reservedBookingId: null, reservedAt: null } }
     );
     console.log(`[rental-sync] released ${toRelease.length} vehicle(s) with no active booking`);
   }
@@ -54,7 +55,7 @@ async function syncReservations() {
   for (const item of toReserve) {
     await RentalVehicle.updateOne(
       { _id: item.id },
-      { $set: { isReserved: true, status: item.status, reservedBookingId: item.bookingId, reservedAt: item.reservedAt } }
+      { $set: { isReserved: true, status: item.status, hasActiveBooking: true, reservedBookingId: item.bookingId, reservedAt: item.reservedAt } }
     );
   }
   if (toReserve.length) {
@@ -67,7 +68,7 @@ exports.getRentalVehicles = catchAsync(async (req, res) => {
 
   const vehicles = await RentalVehicle.find({})
     .select(
-      'id slug name title color image images isReserved status reservedBookingId reservedAt selfDriveRate withDriverRate condition isNew'
+      'id slug name title color image images isReserved status hasActiveBooking reservedBookingId reservedAt selfDriveRate withDriverRate condition isNew'
     )
     .lean();
 
@@ -78,6 +79,7 @@ exports.getRentalVehicles = catchAsync(async (req, res) => {
       ...v,
       isReserved: Boolean(v.isReserved),
       status: v.status || 'available',
+      hasActiveBooking: Boolean(v.hasActiveBooking),
     })),
   });
 });

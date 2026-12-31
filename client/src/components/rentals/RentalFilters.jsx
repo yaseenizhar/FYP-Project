@@ -11,6 +11,20 @@ function toggleValue(list, value) {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
 
+const COLOR_SWATCHES = {
+  black: 'bg-black',
+  white: 'bg-white',
+  grey: 'bg-gray-500',
+  gray: 'bg-gray-500',
+  beige: 'bg-[#e6d5b8]',
+};
+
+function normalizeColor(value) {
+  const raw = String(value || '').trim().toLowerCase();
+  if (raw === 'gray') return 'grey';
+  return raw;
+}
+
 function FilterContent({ filters, onChange, counts, onClear }) {
   const set = (patch) => onChange({ ...filters, ...patch });
 
@@ -80,15 +94,30 @@ function FilterContent({ filters, onChange, counts, onClear }) {
       </FilterGroup>
 
       <FilterGroup title="Color">
-        {COLORS.map((color) => (
-          <CheckRow
-            key={color}
-            checked={filters.colors.includes(color)}
-            onChange={() => set({ colors: filters.colors.includes(color) ? [] : [color] })}
-            label={color}
-            count={counts.colors?.[color] || 0}
-          />
-        ))}
+        {COLORS.map((color) => {
+          const normalized = normalizeColor(color);
+          const selected = (filters.colors || []).map(normalizeColor).includes(normalized);
+          const count = Object.entries(counts.colors || {}).reduce((sum, [key, value]) => {
+            return normalizeColor(key) === normalized ? sum + Number(value || 0) : sum;
+          }, 0);
+          return (
+            <CheckRow
+              key={color}
+              checked={selected}
+              onChange={() => set({ colors: selected ? [] : [color] })}
+              label={color}
+              count={count}
+              icon={
+                <span
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 shrink-0 rounded-full border ${COLOR_SWATCHES[normalized] || 'bg-slate-200'} ${
+                    normalized === 'white' || normalized === 'beige' ? 'border-slate-300' : 'border-slate-900/10'
+                  }`}
+                />
+              }
+            />
+          );
+        })}
       </FilterGroup>
 
       <FilterGroup title="Rental Status">

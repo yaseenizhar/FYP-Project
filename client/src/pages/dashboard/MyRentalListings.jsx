@@ -137,11 +137,14 @@ export default function MyRentalListings() {
   const handleStatusChange = async (id, status) => {
     setUpdatingId(id);
     try {
-      await api.patch(`/rentals/${id}/status`, { status });
+      const { data } = await api.patch(`/rentals/${id}/status`, { status });
+      if (data?.rental) {
+        setRentals((prev) => prev.map((item) => (item._id === id ? data.rental : item)));
+      }
       toast.success(`Rental marked as ${STATUS_CFG[status].label.toLowerCase()}`);
-      refresh();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update status');
+      refresh();
     } finally {
       setUpdatingId(null);
     }
@@ -291,23 +294,29 @@ export default function MyRentalListings() {
                       <option value="reserved">Reserved</option>
                       <option value="booked">Booked</option>
                     </select>
-                    <button
-                      type="button"
-                      onClick={() => handleCompleteTrip(rental._id)}
-                      disabled={currentStatus !== 'booked' || completingId === rental._id}
-                      title="Mark booked trip as completed"
-                      className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shadow-sm transition ${
-                        currentStatus === 'booked' && completingId !== rental._id
-                          ? 'bg-emerald-500 hover:bg-emerald-600 text-white cursor-pointer'
-                          : 'bg-emerald-500/45 text-white/90 cursor-not-allowed'
-                      }`}
-                    >
-                      <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
-                      {completingId === rental._id ? 'Completing...' : 'Trip Completed'}
-                      <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-white px-1.5 text-[11px] font-bold text-emerald-600">
-                        {rental.completedTrips ?? 0}
-                      </span>
-                    </button>
+                    {(() => {
+                      const canCompleteTrip = currentStatus === 'booked' && Boolean(rental.hasActiveBooking);
+                      const isCompleting = completingId === rental._id;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleCompleteTrip(rental._id)}
+                          disabled={!canCompleteTrip || isCompleting}
+                          title="Mark booked trip as completed"
+                          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shadow-sm transition ${
+                            canCompleteTrip && !isCompleting
+                              ? 'bg-emerald-500 hover:bg-emerald-600 text-white cursor-pointer'
+                              : 'bg-emerald-500/45 text-white/90 cursor-not-allowed opacity-75'
+                          }`}
+                        >
+                          <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
+                          {isCompleting ? 'Completing...' : 'Trip Completed'}
+                          <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-white px-1.5 text-[11px] font-bold text-emerald-600">
+                            {rental.completedTrips ?? 0}
+                          </span>
+                        </button>
+                      );
+                    })()}
                     <button
                       type="button"
                       onClick={() => setEditing(rental)}

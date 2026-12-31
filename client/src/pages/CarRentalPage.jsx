@@ -20,7 +20,6 @@ import {
   BOOKING_TYPES,
   PRICE_MAX,
   PRICE_MIN,
-  RENTAL_CARS,
   RENTAL_TYPES,
   colorCounts,
   conditionOf,
@@ -45,6 +44,12 @@ const EMPTY_FILTERS = {
 const toggleValue = (list, value) =>
   list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
+const normalizeColor = (value) => {
+  const raw = String(value || '').trim().toLowerCase();
+  if (raw === 'gray') return 'grey';
+  return raw;
+};
+
 const normalizeBookedStatus = (status, isReserved = false) => {
   const value = String(status || '').trim().toLowerCase();
   if (value === 'booked') return 'booked';
@@ -52,7 +57,7 @@ const normalizeBookedStatus = (status, isReserved = false) => {
   return 'available';
 };
 
-const isBooked = (car) => normalizeBookedStatus(car.status, car.isReserved) !== 'available';
+const normalizedStatusOf = (car) => String(car?.status || '').trim().toLowerCase();
 
 function combine(date, time) {
   const d = new Date(date);
@@ -61,7 +66,6 @@ function combine(date, time) {
   return d;
 }
 
-const COUNTS = { colors: colorCounts(RENTAL_CARS) };
 const RENTAL_PLACEHOLDER =
   'https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=800&q=70';
 
@@ -107,6 +111,7 @@ function mapRentalToCar(rental) {
     badges: rental.badges || rental.categoryBadges || [],
     categoryBadges: rental.categoryBadges || rental.badges || [],
     imageBadge: rental.imageBadge || rental.badges?.[0] || rental.categoryBadges?.[0] || '',
+    availableColors: rental.availableColors || [],
   };
 }
 
@@ -137,32 +142,12 @@ export default function CarRentalPage() {
 
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [vehicleState, setVehicleState] = useState({});
   const [selectedCity, setSelectedCity] = useState('Karachi');
   const [viewMode, setViewMode] = useState('grid');
   const [sortBy, setSortBy] = useState('Popular');
   const [postRentalOpen, setPostRentalOpen] = useState(false);
   const [rentalAds, setRentalAds] = useState([]);
   const resultsRef = useRef(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .get('/rental-vehicles')
-      .then(({ data }) => {
-        if (cancelled) return;
-        const map = {};
-        (data.vehicles || []).forEach((v) => {
-          const key = v.slug || v.id || v.name;
-          if (key) map[key] = v;
-        });
-        setVehicleState(map);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const loadRentalAds = () => {
     api
@@ -185,43 +170,22 @@ export default function CarRentalPage() {
     );
   };
 
-  const cars = useMemo(
-    () => [
-      ...RENTAL_CARS.map((car) => {
-        const state = vehicleState[car.id];
-        if (!state) return car;
-        const status = normalizeBookedStatus(state.status, state.isReserved);
-        return {
-          ...car,
-          ...(state.condition ? { condition: state.condition } : {}),
-          isReserved: status !== 'available',
-          status,
-        };
-      }),
-      ...rentalAds.map((ad) => {
-        const state = vehicleState[ad.id];
-        if (!state) return ad;
-        const status = normalizeBookedStatus(state.status, state.isReserved);
-        return { ...ad, isReserved: status !== 'available', status };
-      }),
-    ],
-    [vehicleState, rentalAds]
-  );
+  const cars = rentalAds;
 
   const handleBooked = (car, data) => {
     const status = normalizeBookedStatus(data?.vehicle?.status || 'booked', true);
-    setVehicleState((prev) => ({
-      ...prev,
-      [car.id]: { ...(prev[car.id] || {}), slug: car.id, isReserved: true, status },
-    }));
+    setRentalAds((prev) =>
+      prev.map((ad) => (ad.id === car.id ? { ...ad, isReserved: status !== 'available', status } : ad))
+    );
   };
 
   const counts = useMemo(
     () => ({
-      ...COUNTS,
+      colors: colorCounts(cars),
       statuses: {
-        available: cars.filter((car) => !isBooked(car)).length,
-        booked: cars.filter((car) => isBooked(car)).length,
+        available: cars.filter((car) => normalizedStatusOf(car) === 'available').length,
+        reserved: cars.filter((car) => normalizedStatusOf(car) === 'reserved').length,
+        booked: cars.filter((car) => normalizedStatusOf(car) === 'booked').length,
       },
     }),
     [cars]
@@ -246,18 +210,23 @@ export default function CarRentalPage() {
       if (filters.makes.length && !filters.makes.includes(car.make)) return false;
       if (filters.transmission.length && !filters.transmission.includes(car.transmission)) return false;
       if (filters.colors.length) {
-        const carColor = (car.color || '').trim().toLowerCase();
-        const selectedColors = filters.colors.map((c) => c.trim().toLowerCase());
-        if (!selectedColors.includes(carColor)) return false;
+        const selectedColors = filters.colors.map(normalizeColor);
+        const carColors = [car.color, ...(Array.isArray(car.availableColors) ? car.availableColors : [])]
+          .map(normalizeColor)
+          .filter(Boolean);
+        if (!selectedColors.some((color) => carColors.includes(color))) return false;
       }
-      if (filters.status === 'available' && isBooked(car)) return false;
-      if (filters.status === 'booked' && !isBooked(car)) return false;
+      if (filters.status) {
+        const wantedStatus = String(filters.status).trim().toLowerCase();
+        if (normalizedStatusOf(car) !== wantedStatus) return false;
+      }
       if (filters.condition && filters.condition !== 'All' && conditionOf(car) !== filters.condition) return false;
       if (filters.bookingType === 'Out of City / Chauffeur' && !car.chauffeur) return false;
       if (filters.rentalType === 'Wedding / Event' && !car.chauffeur) return false;
       if (filters.topRated && Number(car.rating) < 4.8) return false;
       const rate = rateFor(car, filters.bookingType);
-      if (rate < filters.priceMin || rate > filters.priceMax) return false;
+      const priceUpper = filters.priceMax >= PRICE_MAX ? Infinity : filters.priceMax;
+      if (rate > 0 && (rate < filters.priceMin || rate > priceUpper)) return false;
       return true;
     });
   }, [filters, cars]);
@@ -568,7 +537,15 @@ export default function CarRentalPage() {
                   )}
                 </span>
                 <span className="bg-gray-100 text-gray-700 rounded-full px-3 py-1 text-xs flex items-center gap-1.5">
-                  <span>{filters.status === 'available' ? 'Available Now' : filters.status === 'booked' ? 'Booked' : 'All Statuses'}</span>
+                  <span>
+                    {filters.status === 'available'
+                      ? 'Available Now'
+                      : filters.status === 'reserved'
+                      ? 'Reserved'
+                      : filters.status === 'booked'
+                      ? 'Booked'
+                      : 'All Statuses'}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setFilters({ ...filters, status: '' })}
@@ -687,6 +664,42 @@ export default function CarRentalPage() {
                   </div>
              
                 </>
+              ) : filters.status === 'reserved' ? (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white px-6 py-14 text-center">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50">
+                    <CarFront size={30} className="text-amber-600" />
+                  </div>
+                  <h3 className="mt-4 text-lg font-bold text-[#1e293b] sm:text-xl">No reserved vehicles right now</h3>
+                  <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-slate-500">
+                    All {counts.statuses.available} vehicles are currently available for rent. Switch to Available or reset filters to browse.
+                  </p>
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setFilters({ ...filters, status: 'available' })}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#ff9500] px-5 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#e08400]"
+                    >
+                      Show Available ({counts.statuses.available})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearFilters}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-[13px] font-semibold text-slate-700 transition-colors hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700"
+                    >
+                      <ResetFiltersIcon /> Reset Filters
+                    </button>
+                  </div>
+                </div>
+              ) : cars.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white px-6 py-16 text-center">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                    <CarFront size={26} />
+                  </div>
+                  <h3 className="mt-4 text-[15px] font-semibold text-slate-900">No rental cars listed yet</h3>
+                  <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-slate-500">
+                    Rental vehicles added by sellers will appear here as soon as they are listed.
+                  </p>
+                </div>
               ) : filters.status === 'booked' ? (
                 <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white px-6 py-14 text-center">
                   <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#fff3e0]">
