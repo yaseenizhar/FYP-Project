@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
-import { CalendarDays, Check, CheckCircle, Clock, Pencil, Plus, Trash2, XCircle } from 'lucide-react';
+import { CalendarDays, CarFront, Check, CheckCircle, Clock, Pencil, Plus, Search, Trash2, TrendingUp, Wallet, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../../utils/axios';
 import Modal from '../../components/ui/Modal';
@@ -50,6 +50,31 @@ function driverLabel(rental) {
   if (self) return 'Self Drive';
   if (driver) return 'With Driver';
   return DRIVER_LABEL[rental.driverOption] || 'Self Drive';
+}
+
+function CalendarClockIcon({ className = 'w-3.5 h-3.5' }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <rect x="3" y="4" width="14" height="15" rx="2" />
+      <path d="M7 2v4M13 2v4M3 8h14" />
+      <circle cx="17.5" cy="17.5" r="3.5" fill="currentColor" fillOpacity="0.12" />
+      <circle cx="17.5" cy="17.5" r="3.5" />
+      <path d="M17.5 15.8v1.9l1.2.7" />
+    </svg>
+  );
+}
+
+function CalendarLockIcon({ className = 'w-3.5 h-3.5' }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <rect x="3" y="4" width="14" height="15" rx="2" />
+      <path d="M7 2v4M13 2v4M3 8h14" />
+      <rect x="14.5" y="16" width="6" height="5" rx="1.2" fill="currentColor" fillOpacity="0.12" />
+      <rect x="14.5" y="16" width="6" height="5" rx="1.2" />
+      <path d="M16 16v-1.6a1.5 1.5 0 0 1 3 0V16" />
+      <path d="M17.5 18.1h0.01" />
+    </svg>
+  );
 }
 
 function RentalThumbnail({ listing }) {
@@ -114,6 +139,7 @@ export default function MyRentalListings() {
   const { user } = useSelector((state) => state.auth);
   const isSeller = user?.role === 'seller';
   const [rentals, setRentals] = useState([]);
+  const [totalEarnings, setTotalEarnings] = useState(0);
   const [loading, setLoading] = useState(true);
   const [postModalOpen, setPostModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -121,11 +147,18 @@ export default function MyRentalListings() {
   const [deleting, setDeleting] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
   const [completingId, setCompletingId] = useState(null);
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('latest');
 
   const refresh = () => {
     api
       .get('/rentals/my-listings')
-      .then(({ data }) => setRentals(data.rentals || []))
+      .then(({ data }) => {
+        setRentals(data.rentals || []);
+        setTotalEarnings(Number(data?.stats?.totalEarnings || 0));
+      })
       .catch(() => toast.error('Failed to load rental listings'))
       .finally(() => setLoading(false));
   };
@@ -157,6 +190,7 @@ export default function MyRentalListings() {
       const { data } = await api.patch(`/rentals/${id}/complete-trip`);
       setRentals((prev) => prev.map((item) => (item._id === id ? data.rental : item)));
       toast.success('Trip completed');
+      refresh();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to complete trip');
       refresh();
@@ -164,6 +198,43 @@ export default function MyRentalListings() {
       setCompletingId(null);
     }
   };
+
+  const stats = useMemo(() => {
+    const allCount = rentals.length;
+    const activeCount = rentals.filter((r) => ['available', 'active'].includes(String(r.status || '').toLowerCase())).length;
+    const bookedCount = rentals.filter((r) => String(r.status || '').toLowerCase() === 'booked').length;
+    const reservedCount = rentals.filter((r) => String(r.status || '').toLowerCase() === 'reserved').length;
+    const totalTrips = rentals.reduce((sum, item) => sum + (Number(item.completedTrips) || 0), 0);
+    return { allCount, activeCount, bookedCount, reservedCount, totalTrips };
+  }, [rentals]);
+
+  const visibleRentals = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const filtered = rentals.filter((rental) => {
+      const status = normalizeStatus(rental.status);
+      const hay = [rental.title, rental.name, rental.make, rental.model, rental.year, rental.city].filter(Boolean).join(' ').toLowerCase();
+      const matchesSearch = !q || hay.includes(q);
+      const cat = String(rental.category || rental.type || '').trim().toLowerCase();
+      const matchesCategory =
+        categoryFilter === 'all' ||
+        (categoryFilter === 'van' ? (cat.includes('van') || cat.includes('hiace')) : cat === categoryFilter);
+      const matchesStatus =
+        statusFilter === 'all' ||
+        (statusFilter === 'active' ? status === 'available' : status === statusFilter);
+      return matchesSearch && matchesCategory && matchesStatus;
+    });
+
+    const rateOf = (r) => Math.max(Number(r.selfDriveRate ?? r.selfDrivePrice ?? 0) || 0, Number(r.withDriverRate ?? r.withDriverPrice ?? 0) || 0);
+    const timeOf = (r) => new Date(r.createdAt || 0).getTime() || 0;
+    filtered.sort((a, b) => {
+      if (sortBy === 'oldest') return timeOf(a) - timeOf(b);
+      if (sortBy === 'most-trips') return (Number(b.completedTrips) || 0) - (Number(a.completedTrips) || 0);
+      if (sortBy === 'highest-rate') return rateOf(b) - rateOf(a);
+      if (sortBy === 'lowest-rate') return rateOf(a) - rateOf(b);
+      return timeOf(b) - timeOf(a);
+    });
+    return filtered;
+  }, [rentals, search, categoryFilter, statusFilter, sortBy]);
 
   const handleDelete = async () => {
     setDeleting(true);
@@ -178,6 +249,8 @@ export default function MyRentalListings() {
       setDeleting(false);
     }
   };
+
+  const formatPkr = (n) => `PKR ${Number(n || 0).toLocaleString('en-PK')}`;
 
   return (
     <div>
@@ -201,6 +274,101 @@ export default function MyRentalListings() {
         )}
       </div>
 
+      {!loading && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 flex items-start justify-between">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Total Vehicles</p>
+                <p className="mt-2 text-2xl font-extrabold text-slate-900">{stats.allCount}</p>
+                <p className="mt-1 text-xs text-slate-500">Cars Listed ({stats.activeCount} Active, {stats.bookedCount} Booked)</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-orange-50 text-[#ff9500] flex items-center justify-center shrink-0">
+                <CarFront size={20} />
+              </div>
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 flex items-start justify-between">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Total Trips Completed</p>
+                <p className="mt-2 text-2xl font-extrabold text-slate-900">{stats.totalTrips}</p>
+                <p className="mt-1 text-xs text-slate-500">Total successful rentals</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <TrendingUp size={20} />
+              </div>
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 flex items-start justify-between">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Total Earnings</p>
+                <p className="mt-2 text-2xl font-extrabold text-slate-900">{formatPkr(totalEarnings)}</p>
+                <p className="mt-1 text-xs text-slate-500">Total rental revenue</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <Wallet size={20} />
+              </div>
+            </div>
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 flex items-start justify-between">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Ongoing Bookings</p>
+                <p className="mt-2 text-2xl font-extrabold text-slate-900">{stats.bookedCount} Active</p>
+                <p className="mt-1 text-xs text-slate-500">Vehicles currently on rent</p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-orange-50 text-[#ff9500] flex items-center justify-center shrink-0">
+                <CalendarDays size={20} />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 mb-4 flex flex-wrap items-center gap-3">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search listings..."
+                className="w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 py-2.5 text-sm text-slate-800 outline-none focus:border-amber-400"
+              />
+            </div>
+            <select
+              aria-label="Category filter"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-amber-400 min-w-[160px]"
+            >
+              <option value="all">All Categories</option>
+              <option value="sedan">Sedan</option>
+              <option value="suv">SUV</option>
+              <option value="hatchback">Hatchback</option>
+              <option value="luxury">Luxury</option>
+              <option value="van">Van / Hiace</option>
+            </select>
+            <select
+              aria-label="Rental status filter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-amber-400 min-w-[140px]"
+            >
+              <option value="all">All ({stats.allCount})</option>
+              <option value="active">Active ({stats.activeCount})</option>
+              <option value="booked">Booked ({stats.bookedCount})</option>
+              <option value="reserved">Reserved ({stats.reservedCount})</option>
+            </select>
+            <select
+              aria-label="Sort listings"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-amber-400 min-w-[170px]"
+            >
+              <option value="latest">Latest Listed</option>
+              <option value="oldest">Oldest First</option>
+              <option value="most-trips">Most Trips Completed</option>
+              <option value="highest-rate">Highest Rate</option>
+              <option value="lowest-rate">Lowest Rate</option>
+            </select>
+          </div>
+        </>
+      )}
+
       {loading ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {Array(3).fill(0).map((_, i) => (
@@ -217,9 +385,13 @@ export default function MyRentalListings() {
             Upload photos of your car and start earning with AutoMarket rentals.
           </p>
         </div>
+      ) : visibleRentals.length === 0 ? (
+        <div style={{ background: '#fff', borderRadius: 16, border: '1px solid #f1f5f9', padding: '40px 24px', textAlign: 'center' }}>
+          <p style={{ fontSize: 14, fontWeight: 600, color: '#334155', margin: 0 }}>No listings match your filters.</p>
+        </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {rentals.map((rental, index) => {
+          {visibleRentals.map((rental, index) => {
             const currentStatus = normalizeStatus(rental.status);
             const s = STATUS_CFG[currentStatus];
             return (
@@ -238,10 +410,22 @@ export default function MyRentalListings() {
                       <span className="text-base font-bold leading-snug text-slate-900 sm:text-[17px]">
                         {[rental.make, rental.model, rental.year].filter(Boolean).join(' ') || rental.title} • Rental
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                        <Check size={12} aria-hidden="true" />
-                        {currentStatus === 'available' ? 'active' : s.label.toLowerCase()}
-                      </span>
+                      {currentStatus === 'booked' ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#f59e0b] bg-[#fff8eb] px-3 py-0.5 text-xs font-bold text-[#c25e00]">
+                          <CalendarClockIcon className="w-3.5 h-3.5 text-[#d97706]" />
+                          Booked
+                        </span>
+                      ) : currentStatus === 'reserved' ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2563eb] bg-[#f0f7ff] px-3 py-0.5 text-xs font-bold text-[#1d4ed8]">
+                          <CalendarLockIcon className="w-3.5 h-3.5 text-[#2563eb]" />
+                          Reserved
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                          <Check size={12} aria-hidden="true" />
+                          {currentStatus === 'available' ? 'active' : s.label.toLowerCase()}
+                        </span>
+                      )}
                     </div>
 
                     <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">

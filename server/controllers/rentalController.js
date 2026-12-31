@@ -146,10 +146,33 @@ exports.getMyRentals = catchAsync(async (req, res, next) => {
   const rentals = await RentalVehicle.find({ sellerId: req.user._id })
     .sort({ createdAt: -1 })
     .lean();
+
+  const vehicleKeys = [...new Set(
+    rentals
+      .flatMap((r) => [r._id?.toString(), r.slug, r.id, r.name, r.title])
+      .filter(Boolean)
+      .map((v) => String(v))
+  )];
+
+  let totalEarnings = 0;
+  if (vehicleKeys.length > 0) {
+    const [earningsAgg] = await RentalBooking.aggregate([
+      {
+        $match: {
+          vehicleId: { $in: vehicleKeys },
+          $expr: { $eq: [{ $toLower: { $ifNull: ['$status', ''] } }, 'completed'] },
+        },
+      },
+      { $group: { _id: null, totalEarnings: { $sum: { $ifNull: ['$totalPrice', { $ifNull: ['$total', 0] }] } } } },
+    ]);
+    totalEarnings = Number(earningsAgg?.totalEarnings || 0);
+  }
+
   res.status(200).json({
     status: 'success',
     count: rentals.length,
     rentals,
+    stats: { totalEarnings },
   });
 });
 
@@ -464,8 +487,17 @@ exports.completeRentalTrip = catchAsync(async (req, res, next) => {
   );
   if (!updated) return next(new AppError('Rental status changed; please refresh.', 409));
 
-  if (rental.reservedBookingId) {
-    await RentalBooking.updateOne({ _id: rental.reservedBookingId }, { $set: { status: 'completed' } });
+  const bookingKey = rental._id?.toString();
+  const bookingFilters = [];
+  if (rental.reservedBookingId) bookingFilters.push({ _id: rental.reservedBookingId });
+  if (bookingKey) bookingFilters.push({ vehicleId: bookingKey, status: { $ne: 'completed' } });
+  if (rental.slug) bookingFilters.push({ vehicleId: String(rental.slug), status: { $ne: 'completed' } });
+  if (rental.id) bookingFilters.push({ vehicleId: String(rental.id), status: { $ne: 'completed' } });
+  if (bookingFilters.length) {
+    await RentalBooking.updateMany(
+      { $or: bookingFilters },
+      { $set: { status: 'completed', tripCompleted: true, completedAt: new Date() } }
+    );
   }
 
   res.status(200).json({ status: 'success', rental: updated });
