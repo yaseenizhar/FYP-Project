@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { CalendarDays, CarFront, Check, CheckCircle, Clock, Pencil, Plus, Search, Trash2, TrendingUp, Wallet, XCircle } from 'lucide-react';
@@ -8,6 +8,7 @@ import Modal from '../../components/ui/Modal';
 import Button from '../../components/ui/Button';
 import PostRentalModal from '../../components/rentals/PostRentalModal';
 import EditRentalModal from '../../components/rentals/EditRentalModal';
+import SellerBookingAlertBanner from '../../components/rentals/SellerBookingAlertBanner';
 import VehicleBadgePill from '../../components/rentals/VehicleBadgePill';
 import { getPrimaryBadge } from '../../components/rentals/vehicleBadges';
 import { getRentalImage } from '../../utils/rentalImage';
@@ -42,6 +43,34 @@ const DRIVER_LABEL = {
   'with-driver': 'With Driver',
   both: 'Self Drive / With Driver',
 };
+
+function cleanText(value) {
+  if (value == null) return '';
+  return String(value)
+    .replace(/â€¢/g, '•')
+    .replace(/â€”/g, '-')
+    .replace(/â€“/g, '-')
+    .replace(/\uFFFD/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function rentalTitleText(rental) {
+  const displayTitle = cleanText(rental?.title) || cleanText([rental?.make, rental?.model, rental?.year].filter(Boolean).join(' ')) || cleanText(rental?.name) || 'Rental Vehicle';
+  return displayTitle;
+}
+
+function rentalMetaParts(rental) {
+  return [
+    cleanText(rental?.city),
+    cleanText(driverLabel(rental)),
+    rental?.year ? String(rental.year) : '',
+    cleanText(rental?.transmission),
+    cleanText(rental?.fuelType || rental?.fuel),
+  ]
+    .map((v) => cleanText(v))
+    .filter(Boolean);
+}
 
 function driverLabel(rental) {
   const self = Number(rental.selfDrivePrice ?? rental.selfDriveRate) > 0;
@@ -151,6 +180,9 @@ export default function MyRentalListings() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('latest');
+  const [highlightVehicleId, setHighlightVehicleId] = useState(null);
+  const rowRefs = useRef({});
+  const highlightTimerRef = useRef(null);
 
   const refresh = () => {
     api
@@ -165,6 +197,32 @@ export default function MyRentalListings() {
 
   useEffect(() => {
     refresh();
+  }, []);
+
+  useEffect(() => () => { if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current); }, []);
+
+  const handleViewBookingAlert = useCallback((booking) => {
+    const targetId = booking?.vehicleId ? String(booking.vehicleId) : null;
+    if (!targetId) return;
+
+    // Clear filters that could hide the target row, then highlight/scroll.
+    setSearch('');
+    setCategoryFilter('all');
+    setStatusFilter('all');
+
+    setHighlightVehicleId(targetId);
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => setHighlightVehicleId(null), 3000);
+
+    // Scroll after state updates/render.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const node = rowRefs.current[targetId];
+        if (node && typeof node.scrollIntoView === 'function') {
+          node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      });
+    });
   }, []);
 
   const handleStatusChange = async (id, status) => {
@@ -273,6 +331,13 @@ export default function MyRentalListings() {
           </button>
         )}
       </div>
+
+      {isSeller && (
+        <SellerBookingAlertBanner
+          sellerId={user?._id || user?.id}
+          onViewDetails={handleViewBookingAlert}
+        />
+      )}
 
       {!loading && (
         <>
@@ -397,18 +462,20 @@ export default function MyRentalListings() {
             return (
               <motion.div
                 key={rental._id}
+                ref={(node) => { rowRefs.current[String(rental._id)] = node; }}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.04 }}
-                style={{ background: '#fff', borderRadius: 16, border: '1px solid #f1f5f9', padding: '14px 18px', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
+                className={highlightVehicleId === String(rental._id) ? 'ring-2 ring-[#ff9500] bg-[#fffaf3]' : ''}
+                style={{ background: highlightVehicleId === String(rental._id) ? '#fffaf3' : '#fff', borderRadius: 16, border: '1px solid #f1f5f9', padding: '14px 18px', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
               >
                 <div className="flex flex-wrap items-center gap-4 sm:gap-5">
                   <RentalThumbnail key={getRentalImage(rental)} listing={rental} />
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="text-base font-bold leading-snug text-slate-900 sm:text-[17px]">
-                        {[rental.make, rental.model, rental.year].filter(Boolean).join(' ') || rental.title} • Rental
+                      <span className="text-base font-bold leading-snug text-slate-900 break-words sm:text-[17px]">
+                        {rentalTitleText(rental)}
                       </span>
                       {currentStatus === 'booked' ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#f59e0b] bg-[#fff8eb] px-3 py-0.5 text-xs font-bold text-[#c25e00]">
@@ -448,7 +515,7 @@ export default function MyRentalListings() {
 
                     <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-slate-500 sm:text-sm">
                       <span>
-                        {[rental.city, driverLabel(rental), rental.year].filter(Boolean).join(' • ')} •
+                        {rentalMetaParts(rental).join(' • ')}
                       </span>
                       {rental.color && (
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700">
@@ -549,11 +616,12 @@ export default function MyRentalListings() {
         <EditRentalModal
           listing={editing}
           onClose={() => setEditing(null)}
-          onSave={(updated) => {
-            setRentals((prev) => prev.map((item) => (item._id === updated._id ? updated : item)));
-            setEditing(null);
-            toast.success('Rental listing updated');
-          }}
+              onSave={(updated) => {
+                setRentals((prev) => prev.map((item) => (item._id === updated._id ? { ...item, ...updated } : item)));
+                setEditing(null);
+                toast.success('Rental listing updated');
+                refresh();
+              }}
         />
       )}
 
@@ -571,3 +639,5 @@ export default function MyRentalListings() {
     </div>
   );
 }
+
+

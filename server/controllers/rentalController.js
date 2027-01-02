@@ -176,6 +176,52 @@ exports.getMyRentals = catchAsync(async (req, res, next) => {
   });
 });
 
+exports.getSellerBookingAlerts = catchAsync(async (req, res, next) => {
+  if (!req.user || req.user.role !== 'seller') {
+    return next(new AppError('Only seller accounts can view booking alerts.', 403));
+  }
+  const rentals = await RentalVehicle.find({ sellerId: req.user._id })
+    .select('_id slug id name title make model year')
+    .lean();
+
+  const keyToVehicle = new Map();
+  rentals.forEach((r) => {
+    [r._id?.toString(), r.slug, r.id, r.name, r.title].filter(Boolean).forEach((k) => {
+      keyToVehicle.set(String(k), r);
+    });
+  });
+  const vehicleKeys = [...keyToVehicle.keys()];
+  if (vehicleKeys.length === 0) {
+    return res.status(200).json({ status: 'success', bookings: [] });
+  }
+
+  const bookings = await RentalBooking.find({
+    vehicleId: { $in: vehicleKeys },
+    status: { $nin: ['cancelled', 'completed'] },
+  })
+    .sort({ createdAt: -1 })
+    .limit(30)
+    .lean();
+
+  const mapped = bookings.map((b) => {
+    const v = keyToVehicle.get(String(b.vehicleId || '')) || null;
+    const vehicleTitle = [v?.make, v?.model, v?.year].filter(Boolean).join(' ') || v?.title || v?.name || b.vehicleTitle || b.carName || 'Rental Vehicle';
+    return {
+      _id: b._id,
+      vehicleId: v?._id || b.vehicleId || null,
+      vehicleTitle,
+      customerName: b.customerName || 'Customer',
+      mode: b.bookingType || b.bookingMode || 'Booking',
+      days: Number(b.days) || 1,
+      totalPrice: Number(b.totalPrice ?? b.total ?? 0) || 0,
+      status: b.status || 'reserved',
+      createdAt: b.createdAt,
+    };
+  });
+
+  res.status(200).json({ status: 'success', bookings: mapped });
+});
+
 exports.createRental = catchAsync(async (req, res, next) => {
   if (!req.user || req.user.role !== 'seller') {
     cleanupUploads(req.files);

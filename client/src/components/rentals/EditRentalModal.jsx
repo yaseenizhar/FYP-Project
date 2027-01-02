@@ -47,8 +47,10 @@ function getExistingRawImages(listing) {
 }
 
 function initialForm(listing) {
+  const fallbackTitle = [listing?.make, listing?.model, listing?.year].filter(Boolean).join(' ').trim();
+  const title = String(listing?.title ?? '').trim();
   return {
-    title: listing.title || listing.name || '',
+    title: title || fallbackTitle || String(listing?.name || '').trim(),
     make: listing.make || 'Toyota',
     model: listing.model || '',
     variant: listing.variant || '',
@@ -304,6 +306,7 @@ export default function EditRentalModal({ listing, onClose, onSave }) {
     const payload = new FormData();
     Object.entries(form).forEach(([key, value]) => {
       if (key === 'badges') payload.append('badges', JSON.stringify(value || []));
+      else if (key === 'title') payload.append('title', String(value || '').trim());
       else payload.append(key, value);
     });
     payload.append('keepImages', JSON.stringify(existingImages));
