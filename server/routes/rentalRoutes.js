@@ -21,6 +21,9 @@ const uploadRentalImages = (req, res, next) =>
 router.get('/', rentalController.getRentals);
 router.get('/my-listings', protect, restrictSeller, rentalController.getMyRentals);
 router.get('/seller-booking-alerts', protect, restrictSeller, rentalController.getSellerBookingAlerts);
+router.get('/notifications', protect, restrictSeller, rentalController.getSellerNotifications);
+router.patch('/notifications/read-all', protect, restrictSeller, rentalController.markAllSellerNotificationsRead);
+router.patch('/notifications/:id/read', protect, restrictSeller, rentalController.markSellerNotificationRead);
 router.post('/', protect, restrictSeller, uploadRentalImages, rentalController.createRental);
 router.patch('/:id/status', protect, restrictSeller, rentalController.updateRentalStatus);
 router.patch('/:id/complete-trip', protect, restrictSeller, rentalController.completeRentalTrip);

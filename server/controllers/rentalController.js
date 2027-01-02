@@ -334,6 +334,228 @@ exports.getSellerBookingAlerts = catchAsync(async (req, res, next) => {
   res.status(200).json({ status: 'success', bookings: mapped });
 });
 
+function cleanNotificationText(value) {
+  if (value == null) return '';
+  return String(value)
+    .replace(/â€¢/g, '•')
+    .replace(/â€”/g, '-')
+    .replace(/â€“/g, '-')
+    .replace(/\uFFFD/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeBookingModeKey(raw) {
+  const value = String(raw || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (!value) return null;
+  if (value.includes('self')) return 'self_drive';
+  if (value.includes('driver') || value.includes('chauffeur')) return 'with_driver';
+  return null;
+}
+
+function inferBookingModeForNotification(booking, vehicle) {
+  const explicit = normalizeBookingModeKey(booking?.bookingType || booking?.bookingMode);
+  if (explicit) return explicit;
+
+  const selfRate = Number(vehicle?.selfDrivePrice ?? vehicle?.selfDriveRate) || 0;
+  const driverRate = Number(vehicle?.withDriverPrice ?? vehicle?.withDriverRate) || 0;
+  const total = Number(booking?.totalPrice ?? booking?.total ?? 0) || 0;
+  const days = Number(booking?.days) || 0;
+  const candidates = [];
+  if (selfRate > 0) candidates.push({ type: 'self_drive', rate: selfRate });
+  if (driverRate > 0) candidates.push({ type: 'with_driver', rate: driverRate });
+
+  if (total > 0 && candidates.length > 0) {
+    const matches = candidates.filter((c) => {
+      if (days > 0) return Math.abs(c.rate * days - total) < 1;
+      return total % c.rate === 0;
+    });
+    if (matches.length === 1) return matches[0].type;
+    if (days > 0) {
+      let best = null;
+      for (const c of candidates) {
+        const diff = Math.abs(c.rate * days - total);
+        if (!best || diff < best.diff) best = { type: c.type, diff };
+      }
+      if (best && best.diff <= Math.max(1, total * 0.02)) return best.type;
+    }
+  }
+  return null;
+}
+
+async function buildSellerVehicleKeyMap(sellerId) {
+  const rentals = await RentalVehicle.find({ sellerId })
+    .select('_id slug id name title make model year city selfDrivePrice selfDriveRate withDriverPrice withDriverRate')
+    .lean();
+
+  const keyToVehicle = new Map();
+  const keySet = new Set();
+  rentals.forEach((r) => {
+    [r._id?.toString(), r.slug, r.id, r.name, r.title].filter(Boolean).forEach((k) => {
+      const str = String(k);
+      keyToVehicle.set(str, r);
+      keySet.add(str);
+    });
+  });
+
+  const vehicleKeys = [...keySet];
+  const vehicleObjectIds = vehicleKeys
+    .filter((k) => mongoose.Types.ObjectId.isValid(k) && String(new mongoose.Types.ObjectId(k)) === String(k))
+    .map((k) => new mongoose.Types.ObjectId(k));
+  const allVehicleKeys = [...vehicleKeys, ...vehicleObjectIds];
+
+  return { rentals, keyToVehicle, vehicleKeys, allVehicleKeys };
+}
+
+exports.getSellerNotifications = catchAsync(async (req, res, next) => {
+  if (!req.user || req.user.role !== 'seller') {
+    return next(new AppError('Only seller accounts can view booking notifications.', 403));
+  }
+
+  const { keyToVehicle, allVehicleKeys } = await buildSellerVehicleKeyMap(req.user._id);
+  if (allVehicleKeys.length === 0) {
+    return res.status(200).json({ status: 'success', notifications: [], unreadCount: 0, totalCount: 0 });
+  }
+
+  const bookings = await RentalBooking.find({
+    $or: [
+      { vehicleId: { $in: allVehicleKeys } },
+      { rentalVehicleId: { $in: allVehicleKeys } },
+    ],
+    $expr: { $ne: [{ $toLower: { $ifNull: ['$status', ''] } }, 'cancelled'] },
+  })
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .lean();
+
+  const notifications = bookings.map((b) => {
+    const rawKey = b.vehicleId || b.rentalVehicleId || '';
+    const v = keyToVehicle.get(String(rawKey)) || null;
+    const rawVehicleTitle =
+      cleanNotificationText(v?.title) ||
+      cleanNotificationText([v?.make, v?.model, v?.year].filter(Boolean).join(' ')) ||
+      cleanNotificationText(v?.name) ||
+      cleanNotificationText(b.vehicleTitle || b.carName) ||
+      'Rental Vehicle';
+
+    const modeKey = inferBookingModeForNotification(b, v);
+    const bookingType = modeKey === 'with_driver' ? 'With Driver' : modeKey === 'self_drive' ? 'Self-Drive' : cleanNotificationText(b.bookingType || b.bookingMode) || 'Self-Drive';
+    const days = Math.max(1, Number(b.days) || 1);
+    const totalPrice = Number(b.totalPrice ?? b.total ?? 0) || 0;
+    const matchedRate = modeKey === 'with_driver'
+      ? Number(v?.withDriverPrice ?? v?.withDriverRate) || 0
+      : Number(v?.selfDrivePrice ?? v?.selfDriveRate) || 0;
+    const dailyRate = matchedRate > 0 ? matchedRate : (totalPrice > 0 ? Math.round(totalPrice / days) : 0);
+
+    const statusLower = String(b.status || '').trim().toLowerCase();
+    let type = 'new_booking';
+    if (statusLower === 'completed' || b.tripCompleted === true) {
+      type = 'trip_completed';
+    } else if (statusLower === 'reserved') {
+      type = 'trip_confirmed';
+    }
+
+    const pickupLoc = cleanNotificationText(b.pickupLocation || '');
+    const city = cleanNotificationText(v?.city || (pickupLoc.includes(',') ? pickupLoc.split(',').pop() : pickupLoc));
+    const bookingIdStr = String(b._id);
+
+    return {
+      id: bookingIdStr,
+      bookingId: bookingIdStr,
+      bookingCode: `#BK-${bookingIdStr.slice(-6).toUpperCase()}`,
+      type,
+      status: statusLower || 'reserved',
+      unread: b.readBySeller !== true,
+      createdAt: b.createdAt,
+      vehicleId: v?._id ? String(v._id) : (b.vehicleId ? String(b.vehicleId) : null),
+      vehicleSlug: v?.slug || null,
+      vehicleTitle: rawVehicleTitle,
+      customerName: cleanNotificationText(b.customerName || 'Customer'),
+      customerAvatar: null,
+      bookingType,
+      days,
+      startDate: b.pickupDate || null,
+      endDate: b.dropoffDate || null,
+      city,
+      totalPrice,
+      dailyRate,
+    };
+  });
+
+  const unreadCount = notifications.filter((n) => n.unread).length;
+
+  res.status(200).json({
+    status: 'success',
+    notifications,
+    unreadCount,
+    totalCount: notifications.length,
+  });
+});
+
+exports.markSellerNotificationRead = catchAsync(async (req, res, next) => {
+  if (!req.user || req.user.role !== 'seller') {
+    return next(new AppError('Only seller accounts can update booking notifications.', 403));
+  }
+
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return next(new AppError('Invalid notification ID.', 400));
+  }
+
+  const { allVehicleKeys } = await buildSellerVehicleKeyMap(req.user._id);
+  if (allVehicleKeys.length === 0) {
+    return next(new AppError('Notification not found.', 404));
+  }
+
+  const updated = await RentalBooking.findOneAndUpdate(
+    {
+      _id: id,
+      $or: [
+        { vehicleId: { $in: allVehicleKeys } },
+        { rentalVehicleId: { $in: allVehicleKeys } },
+      ],
+    },
+    { $set: { readBySeller: true, sellerReadAt: new Date() } },
+    { new: true }
+  );
+  if (!updated) {
+    return next(new AppError('Notification not found.', 404));
+  }
+
+  const unreadCount = await RentalBooking.countDocuments({
+    $or: [
+      { vehicleId: { $in: allVehicleKeys } },
+      { rentalVehicleId: { $in: allVehicleKeys } },
+    ],
+    $expr: { $ne: [{ $toLower: { $ifNull: ['$status', ''] } }, 'cancelled'] },
+    readBySeller: { $ne: true },
+  });
+
+  res.status(200).json({ status: 'success', id: String(updated._id), unreadCount });
+});
+
+exports.markAllSellerNotificationsRead = catchAsync(async (req, res, next) => {
+  if (!req.user || req.user.role !== 'seller') {
+    return next(new AppError('Only seller accounts can update booking notifications.', 403));
+  }
+
+  const { allVehicleKeys } = await buildSellerVehicleKeyMap(req.user._id);
+  if (allVehicleKeys.length > 0) {
+    await RentalBooking.updateMany(
+      {
+        $or: [
+          { vehicleId: { $in: allVehicleKeys } },
+          { rentalVehicleId: { $in: allVehicleKeys } },
+        ],
+        readBySeller: { $ne: true },
+      },
+      { $set: { readBySeller: true, sellerReadAt: new Date() } }
+    );
+  }
+
+  res.status(200).json({ status: 'success', unreadCount: 0 });
+});
+
 exports.createRental = catchAsync(async (req, res, next) => {
   if (!req.user || req.user.role !== 'seller') {
     cleanupUploads(req.files);

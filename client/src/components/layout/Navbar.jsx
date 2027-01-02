@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import api from '../../utils/axios';
 import useDebounce from '../../hooks/useDebounce';
 import { formatPrice } from '../../utils/formatters';
+import { SELLER_NOTIF_EVENT, mergeSellerNotifications } from '../../utils/sellerNotifications';
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -32,14 +33,41 @@ export default function Navbar() {
 
   useEffect(() => { setMobileOpen(false); setUserMenuOpen(false); setSearchQ(''); setSuggestions([]); }, [location.pathname]);
 
+  const isSeller = isAuthenticated && user?.role?.toLowerCase() === 'seller';
+  const isBuyer = isAuthenticated && user?.role?.toLowerCase() === 'buyer';
+
   // Poll unread notification count
   useEffect(() => {
     if (!isAuthenticated) { setUnreadNotifs(0); return; }
+    if (isSeller) {
+      const fetchSellerNotifs = () => {
+        api.get('/rentals/notifications')
+          .then((r) => {
+            const merged = mergeSellerNotifications(r.data?.notifications || [], user?._id || user?.id);
+            setUnreadNotifs(merged.filter((n) => n.unread).length);
+          })
+          .catch(() => {});
+      };
+      const onSellerNotifUpdate = (e) => {
+        if (typeof e?.detail?.unreadCount === 'number') {
+          setUnreadNotifs(Math.max(0, e.detail.unreadCount));
+        } else {
+          fetchSellerNotifs();
+        }
+      };
+      fetchSellerNotifs();
+      window.addEventListener(SELLER_NOTIF_EVENT, onSellerNotifUpdate);
+      const t = setInterval(fetchSellerNotifs, 18000);
+      return () => {
+        window.removeEventListener(SELLER_NOTIF_EVENT, onSellerNotifUpdate);
+        clearInterval(t);
+      };
+    }
     const fetch = () => api.get('/notifications').then(r => setUnreadNotifs(r.data.unreadCount || 0)).catch(() => {});
     fetch();
     const t = setInterval(fetch, 30000);
     return () => clearInterval(t);
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isSeller, user?._id, user?.id]);
 
   useEffect(() => {
     if (debouncedQ.length < 2) { setSuggestions([]); return; }
@@ -66,8 +94,6 @@ export default function Navbar() {
   const isHome = DARK_HEADER_ROUTES.some((route) =>
     route === '/' ? pathname === '/' : pathname === route || pathname.startsWith(`${route}/`)
   );
-  const isSeller = isAuthenticated && user?.role?.toLowerCase() === 'seller';
-  const isBuyer = isAuthenticated && user?.role?.toLowerCase() === 'buyer';
 
   return (
     <nav
@@ -183,8 +209,21 @@ export default function Navbar() {
             <Link to="/chat" aria-label="Messages" title="Messages" className="transition hover:text-white">
               <HomeChatIcon />
             </Link>
-            <Link to="/notifications" aria-label="Notifications" title="Notifications" className="transition hover:text-white">
+            <Link
+              to="/notifications"
+              aria-label={unreadNotifs > 0 ? `Notifications (${unreadNotifs} unread)` : 'Notifications'}
+              title="Notifications"
+              className="relative inline-flex items-center justify-center transition hover:text-white"
+            >
               <HomeBellIcon />
+              {unreadNotifs > 0 && (
+                <span
+                  aria-label={`${unreadNotifs} unread booking notifications`}
+                  className="absolute -right-1.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-[1.5px] border-[#0d1522] bg-[#ef4444] px-1 text-[10px] font-bold leading-none text-white shadow-sm"
+                >
+                  {unreadNotifs > 99 ? '99+' : unreadNotifs}
+                </span>
+              )}
             </Link>
 
             {/* Avatar dropdown - initial stays dynamic from user name */}

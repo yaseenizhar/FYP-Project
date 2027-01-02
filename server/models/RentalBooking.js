@@ -23,6 +23,8 @@ const rentalBookingSchema = new mongoose.Schema(
     total: { type: Number },
     totalPrice: { type: Number },
     status: { type: String, enum: ['reserved', 'cancelled', 'completed'], default: 'reserved' },
+    readBySeller: { type: Boolean, default: false },
+    sellerReadAt: { type: Date, default: null },
     whatsappMessage: { type: String },
     whatsappStatus: { type: String, enum: ['sent', 'failed'], default: 'failed' },
     whatsappResponse: { type: mongoose.Schema.Types.Mixed },

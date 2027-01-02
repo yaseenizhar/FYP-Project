@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CalendarDays, CarFront, Check, CheckCircle, Clock, Pencil, Plus, Search, Trash2, TrendingUp, Wallet, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -166,6 +167,8 @@ function RentalThumbnail({ listing }) {
 
 export default function MyRentalListings() {
   const { user } = useSelector((state) => state.auth);
+  const location = useLocation();
+  const navigate = useNavigate();
   const isSeller = user?.role === 'seller';
   const [rentals, setRentals] = useState([]);
   const [totalEarnings, setTotalEarnings] = useState(0);
@@ -183,6 +186,7 @@ export default function MyRentalListings() {
   const [highlightVehicleId, setHighlightVehicleId] = useState(null);
   const rowRefs = useRef({});
   const highlightTimerRef = useRef(null);
+  const handledHighlightRef = useRef(null);
 
   const refresh = () => {
     api
@@ -224,6 +228,32 @@ export default function MyRentalListings() {
       });
     });
   }, []);
+
+  useEffect(() => {
+    if (loading || !rentals.length) return;
+    const params = new URLSearchParams(location.search);
+    const rawTarget = location.state?.highlightVehicleId || params.get('highlightVehicleId');
+    if (!rawTarget) return;
+    const bookingId = location.state?.bookingId || params.get('bookingId') || '';
+    const token = `${rawTarget}:${bookingId}`;
+    if (handledHighlightRef.current === token) return;
+
+    const matched = rentals.find((r) =>
+      [r._id, r.slug, r.id].filter(Boolean).map(String).includes(String(rawTarget))
+    );
+    if (!matched) return;
+    handledHighlightRef.current = token;
+
+    const targetId = String(matched._id);
+    const rafId = requestAnimationFrame(() => {
+      handleViewBookingAlert({ vehicleId: targetId });
+      params.delete('highlightVehicleId');
+      params.delete('bookingId');
+      const nextSearch = params.toString();
+      navigate(`${location.pathname}${nextSearch ? `?${nextSearch}` : ''}`, { replace: true, state: null });
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [loading, rentals, location.pathname, location.search, location.state, handleViewBookingAlert, navigate]);
 
   const handleStatusChange = async (id, status) => {
     setUpdatingId(id);
