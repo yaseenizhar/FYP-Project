@@ -2,13 +2,14 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, ArrowRight, ShoppingBag, Megaphone, CheckCircle2 } from 'lucide-react';
 import { registerUser, clearError } from '../../features/auth/authSlice';
 import { toast } from 'sonner';
 import { useEffect, useState } from 'react';
 import { CITIES } from '../../utils/formatters';
+import RoleGuideModal from '../../components/auth/RoleGuideModal';
 
 const schema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -29,7 +30,18 @@ const PERKS = [
 export default function RegisterPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const { loading, error } = useSelector((s) => s.auth);
+  const redirectTarget = location.state?.from || new URLSearchParams(location.search).get('redirect');
+  const from =
+    typeof redirectTarget === 'string'
+      ? redirectTarget.startsWith('/') && !redirectTarget.startsWith('//') ? redirectTarget : '/'
+      : redirectTarget?.pathname
+        ? `${redirectTarget.pathname}${redirectTarget.search || ''}`
+        : '/';
+  const roleGuide = location.state?.roleGuide || new URLSearchParams(location.search).get('roleGuide')
+    || new URLSearchParams(location.search).get('bookingGuide') || location.state?.fromRentalBooking;
+  const [showRoleGuide, setShowRoleGuide] = useState(Boolean(roleGuide));
   const [showPw, setShowPw] = useState(false);
   const [selectedRole, setSelectedRole] = useState('buyer');
 
@@ -52,7 +64,7 @@ export default function RegisterPage() {
     const result = await dispatch(registerUser(data));
     if (registerUser.fulfilled.match(result)) {
       toast.success('Welcome to AutoMarket!');
-      navigate('/');
+      navigate(from, { replace: true });
     }
   };
 
@@ -221,6 +233,8 @@ export default function RegisterPage() {
           </p>
         </motion.div>
       </div>
+
+      <RoleGuideModal show={showRoleGuide} onClose={() => setShowRoleGuide(false)} />
 
       <style>{`
         @media (min-width: 1024px) {

@@ -1,4 +1,5 @@
 ﻿const fs = require('fs');
+const mongoose = require('mongoose');
 const path = require('path');
 const RentalVehicle = require('../models/RentalVehicle');
 const RentalBooking = require('../models/RentalBooking');
@@ -155,23 +156,134 @@ exports.getMyRentals = catchAsync(async (req, res, next) => {
   )];
 
   let totalEarnings = 0;
+  const activeBookingByKey = new Map();
   if (vehicleKeys.length > 0) {
-    const [earningsAgg] = await RentalBooking.aggregate([
-      {
-        $match: {
-          vehicleId: { $in: vehicleKeys },
-          $expr: { $eq: [{ $toLower: { $ifNull: ['$status', ''] } }, 'completed'] },
+    const vehicleObjectIds = vehicleKeys
+      .filter((k) => mongoose.Types.ObjectId.isValid(k) && String(new mongoose.Types.ObjectId(k)) === String(k))
+      .map((k) => new mongoose.Types.ObjectId(k));
+    const allVehicleKeys = [...vehicleKeys, ...vehicleObjectIds];
+
+    const [earningsAgg, activeBookings] = await Promise.all([
+      RentalBooking.aggregate([
+        {
+          $match: {
+            $and: [
+              { $or: [{ vehicleId: { $in: allVehicleKeys } }, { rentalVehicleId: { $in: allVehicleKeys } }] },
+              {
+                $or: [
+                  { $expr: { $eq: [{ $toLower: { $ifNull: ['$status', ''] } }, 'completed'] } },
+                  { tripCompleted: true },
+                ],
+              },
+            ],
+          },
         },
-      },
-      { $group: { _id: null, totalEarnings: { $sum: { $ifNull: ['$totalPrice', { $ifNull: ['$total', 0] }] } } } },
+        {
+          $group: {
+            _id: null,
+            totalEarnings: {
+              $sum: {
+                $convert: {
+                  input: { $ifNull: ['$totalPrice', { $ifNull: ['$total', 0] }] },
+                  to: 'double',
+                  onError: 0,
+                  onNull: 0,
+                },
+              },
+            },
+          },
+        },
+      ]),
+      RentalBooking.find({
+        $or: [
+          { vehicleId: { $in: allVehicleKeys } },
+          { rentalVehicleId: { $in: allVehicleKeys } },
+        ],
+        status: { $nin: ['cancelled', 'completed'] },
+      })
+        .sort({ createdAt: -1 })
+        .select('vehicleId rentalVehicleId bookingType bookingMode status createdAt totalPrice total days')
+        .lean(),
     ]);
-    totalEarnings = Number(earningsAgg?.totalEarnings || 0);
+    totalEarnings = Number(earningsAgg?.[0]?.totalEarnings || 0);
+
+    const normalizeMode = (v) => {
+      const raw = String(v || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+      if (!raw) return null;
+      if (raw.includes('self')) return 'self_drive';
+      if (raw.includes('driver') || raw.includes('chauffeur')) return 'with_driver';
+      return null;
+    };
+
+    for (const b of activeBookings) {
+      const keys = [b.vehicleId, b.rentalVehicleId].filter(Boolean).map(String);
+      for (const key of keys) {
+        if (!activeBookingByKey.has(key)) {
+          activeBookingByKey.set(key, {
+            bookingType: normalizeMode(b.bookingType || b.bookingMode),
+            totalPrice: Number(b.totalPrice ?? b.total ?? 0) || 0,
+            days: Number(b.days) || 0,
+          });
+        }
+      }
+    }
   }
+
+  const rentalsWithActiveBooking = rentals.map((r) => {
+    const keys = [r._id?.toString(), r.slug, r.id, r.name, r.title].filter(Boolean).map(String);
+    let activeBooking = null;
+    for (const k of keys) {
+      if (activeBookingByKey.has(k)) {
+        activeBooking = activeBookingByKey.get(k);
+        break;
+      }
+    }
+
+    const isBooked = String(r.status || '').toLowerCase() === 'booked' && r.hasActiveBooking === true;
+    let activeBookingType = null;
+    let activeBookingTotalPrice = null;
+
+    if (isBooked && activeBooking) {
+      activeBookingTotalPrice = activeBooking.totalPrice || null;
+      activeBookingType = activeBooking.bookingType;
+
+      // Fallback: infer from totalPrice vs rates when bookingType is missing.
+      if (!activeBookingType) {
+        const selfRate = Number(r.selfDrivePrice ?? r.selfDriveRate) || 0;
+        const driverRate = Number(r.withDriverPrice ?? r.withDriverRate) || 0;
+        const total = Number(activeBooking.totalPrice) || 0;
+        const days = Number(activeBooking.days) || 0;
+        const candidates = [];
+        if (selfRate > 0) candidates.push({ type: 'self_drive', rate: selfRate });
+        if (driverRate > 0) candidates.push({ type: 'with_driver', rate: driverRate });
+
+        if (total > 0 && candidates.length > 0) {
+          const matches = candidates.filter((c) => {
+            if (days > 0) return Math.abs(c.rate * days - total) < 1;
+            return total % c.rate === 0;
+          });
+          if (matches.length === 1) activeBookingType = matches[0].type;
+          else if (days > 0) {
+            // closest rate*days match
+            let best = null;
+            for (const c of candidates) {
+              const diff = Math.abs(c.rate * days - total);
+              if (!best || diff < best.diff) best = { type: c.type, diff };
+            }
+            if (best && best.diff <= Math.max(1, total * 0.02)) activeBookingType = best.type;
+          }
+        }
+      }
+    }
+
+    return { ...r, activeBookingType, activeBookingTotalPrice };
+  });
 
   res.status(200).json({
     status: 'success',
-    count: rentals.length,
-    rentals,
+    count: rentalsWithActiveBooking.length,
+    rentals: rentalsWithActiveBooking,
+    totalEarnings,
     stats: { totalEarnings },
   });
 });
@@ -533,12 +645,17 @@ exports.completeRentalTrip = catchAsync(async (req, res, next) => {
   );
   if (!updated) return next(new AppError('Rental status changed; please refresh.', 409));
 
-  const bookingKey = rental._id?.toString();
   const bookingFilters = [];
   if (rental.reservedBookingId) bookingFilters.push({ _id: rental.reservedBookingId });
-  if (bookingKey) bookingFilters.push({ vehicleId: bookingKey, status: { $ne: 'completed' } });
-  if (rental.slug) bookingFilters.push({ vehicleId: String(rental.slug), status: { $ne: 'completed' } });
-  if (rental.id) bookingFilters.push({ vehicleId: String(rental.id), status: { $ne: 'completed' } });
+  const keyVariants = [rental._id?.toString(), rental.slug, rental.id, rental.name, rental.title].filter(Boolean).map(String);
+  const objectIdVariants = keyVariants
+    .filter((k) => mongoose.Types.ObjectId.isValid(k) && String(new mongoose.Types.ObjectId(k)) === String(k))
+    .map((k) => new mongoose.Types.ObjectId(k));
+  const allKeysForQuery = [...keyVariants, ...objectIdVariants];
+  if (allKeysForQuery.length) {
+    bookingFilters.push({ vehicleId: { $in: allKeysForQuery }, status: { $ne: 'completed' } });
+    bookingFilters.push({ rentalVehicleId: { $in: allKeysForQuery }, status: { $ne: 'completed' } });
+  }
   if (bookingFilters.length) {
     await RentalBooking.updateMany(
       { $or: bookingFilters },
@@ -546,7 +663,7 @@ exports.completeRentalTrip = catchAsync(async (req, res, next) => {
     );
   }
 
-  res.status(200).json({ status: 'success', rental: updated });
+  res.status(200).json({ status: 'success', rental: { ...(updated.toObject ? updated.toObject() : updated), activeBookingType: null, activeBookingTotalPrice: null } });
 });
 
 exports.deleteRental = catchAsync(async (req, res, next) => {

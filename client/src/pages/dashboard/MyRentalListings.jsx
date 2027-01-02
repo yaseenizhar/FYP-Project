@@ -189,7 +189,7 @@ export default function MyRentalListings() {
       .get('/rentals/my-listings')
       .then(({ data }) => {
         setRentals(data.rentals || []);
-        setTotalEarnings(Number(data?.stats?.totalEarnings || 0));
+        setTotalEarnings(Number(data?.stats?.totalEarnings ?? data?.totalEarnings ?? 0));
       })
       .catch(() => toast.error('Failed to load rental listings'))
       .finally(() => setLoading(false));
@@ -495,17 +495,39 @@ export default function MyRentalListings() {
                       )}
                     </div>
 
-                    <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
-                      {Number(rental.selfDrivePrice ?? rental.selfDriveRate) > 0 && (
-                        <span className="font-semibold text-[#ff9500]">
-                          Self Drive Rs {new Intl.NumberFormat('en-PK').format(rental.selfDrivePrice ?? rental.selfDriveRate)}/day
-                        </span>
-                      )}
-                      {Number(rental.withDriverPrice ?? rental.withDriverRate) > 0 && (
-                        <span className="font-semibold text-[#ff9500]">
-                          With Driver Rs {new Intl.NumberFormat('en-PK').format(rental.withDriverPrice ?? rental.withDriverRate)}/day
-                        </span>
-                      )}
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-sm">
+                      {(() => {
+                        const normMode = (v) => {
+                          const raw = String(v || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+                          if (!raw) return null;
+                          if (raw.includes('self')) return 'self_drive';
+                          if (raw.includes('driver') || raw.includes('chauffeur')) return 'with_driver';
+                          return null;
+                        };
+                        const activeMode = normMode(rental.activeBookingType);
+                        const isBookedActive = normalizeStatus(rental.status) === 'booked' && Boolean(rental.hasActiveBooking) && !!activeMode;
+                        const selfRate = Number(rental.selfDrivePrice ?? rental.selfDriveRate);
+                        const driverRate = Number(rental.withDriverPrice ?? rental.withDriverRate);
+                        const selfHighlighted = isBookedActive && activeMode === 'self_drive';
+                        const driverHighlighted = isBookedActive && activeMode === 'with_driver';
+                        const pill = 'inline-flex items-center rounded-full bg-[#0f172a] px-3 py-0.5 text-xs font-semibold text-white';
+                        const normal = 'font-semibold text-[#ff9500]';
+                        const muted = 'text-sm font-semibold text-slate-500';
+                        return (
+                          <>
+                            {selfRate > 0 && (
+                              <span className={selfHighlighted ? pill : (isBookedActive ? muted : normal)}>
+                                Self Drive Rs {new Intl.NumberFormat('en-PK').format(selfRate)}/day
+                              </span>
+                            )}
+                            {driverRate > 0 && (
+                              <span className={driverHighlighted ? pill : (isBookedActive ? muted : normal)}>
+                                With Driver Rs {new Intl.NumberFormat('en-PK').format(driverRate)}/day
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()}
                       {rental.createdAt && (
                         <span className="text-xs font-normal text-slate-400 sm:text-sm">
                           {new Date(rental.createdAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })}

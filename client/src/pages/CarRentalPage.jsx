@@ -152,7 +152,28 @@ export default function CarRentalPage() {
   const loadRentalAds = () => {
     api
       .get('/rentals')
-      .then(({ data }) => setRentalAds((data.rentals || []).map(mapRentalToCar)))
+      .then(({ data }) => {
+        const mapped = (data.rentals || []).map(mapRentalToCar);
+        setRentalAds(mapped);
+        const params = new URLSearchParams(routerLocation.search);
+        const vehicleKey = params.get('resumeBooking');
+        const resumeMode = params.get('resumeMode');
+        if (!isAuthenticated || user?.role !== 'buyer' || !vehicleKey || !resumeMode) return;
+        const car = mapped.find((r) => String(r.slug || r._id || r.id) === String(vehicleKey));
+        if (!car) return;
+        const mode = resumeMode === 'with-driver' ? 'With Driver' : 'Self Drive';
+        if (!location?.address) {
+          setPendingBooking({ car, mode });
+          setLocationWarning(true);
+          setLocationOpen(true);
+        } else {
+          setBooking({ car, mode });
+        }
+        params.delete('resumeBooking');
+        params.delete('resumeMode');
+        const nextSearch = params.toString();
+        navigate(`${routerLocation.pathname}${nextSearch ? `?${nextSearch}` : ''}`, { replace: true, state: null });
+      })
       .catch(() => {});
   };
 
@@ -274,8 +295,12 @@ export default function CarRentalPage() {
 
   const handleBook = (car, mode) => {
     if (!isAuthenticated) {
-      const from = `${routerLocation.pathname}${routerLocation.search}`;
-      navigate(`/login?redirect=${encodeURIComponent(from)}&roleGuide=booking`, { state: { from, roleGuide: 'booking' } });
+      const bookingType = mode === 'With Driver' ? 'with-driver' : 'self-drive';
+      const vehicleKey = car?.slug || car?._id || car?.id || '';
+      const returnTo = `${routerLocation.pathname}${routerLocation.search || ''}${routerLocation.search ? '&' : '?'}resumeBooking=${encodeURIComponent(vehicleKey)}&resumeMode=${encodeURIComponent(bookingType)}`;
+      navigate(`/register?redirect=${encodeURIComponent(returnTo)}&roleGuide=booking`, {
+        state: { from: returnTo, roleGuide: 'booking', resumeBooking: { vehicleKey, bookingType } },
+      });
       return;
     }
     if (user?.role !== 'buyer') {
